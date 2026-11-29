@@ -28,6 +28,15 @@
   #overlay .go{margin-top:20px;font-size:24px;color:#fff;animation:pulse 1.4s infinite}
   @keyframes pulse{50%{opacity:.4}}
   kbd{background:#f3e6c4;color:#2a1d0c;border-radius:4px;padding:0 6px;font-family:monospace}
+  #online{margin-top:14px;background:rgba(0,0,0,.35);border:1px solid #8a6d3b;border-radius:10px;padding:10px 20px;max-width:680px;cursor:default;font-size:16px}
+  #online .t{color:#ffd77a;font-weight:bold}
+  #online button{font:inherit;background:#8a6d3b;color:#fff;border:0;border-radius:6px;padding:6px 14px;margin:6px 4px 0;cursor:pointer}
+  #online button:hover:not(:disabled){background:#a9843f}
+  #online button:disabled,#online input:disabled{opacity:.45;cursor:default}
+  #codeIn{width:84px;padding:6px 8px;border-radius:6px;border:2px solid #8a6d3b;background:rgba(0,0,0,.4);color:#fff;font:bold 17px monospace;letter-spacing:4px;text-align:center;text-transform:uppercase}
+  #codeIn:focus{outline:none;border-color:#ffd77a}
+  #codeBig{display:none;font-size:38px;font-weight:bold;letter-spacing:8px;color:#9fe3ff;text-shadow:2px 2px 0 #0b3a66;margin-top:6px}
+  #onlineInfo{margin-top:6px;font-size:15px;min-height:20px;line-height:1.4}
 </style>
 </head>
 <body>
@@ -52,6 +61,13 @@
     Restez accroupi et approchez contre le vent… et ne tirez pas sur vos compagnons !<br><br>
     <kbd>Z Q S D</kbd>/<kbd>W A S D</kbd> marcher · <kbd>Souris</kbd> regarder · <kbd>Clic gauche</kbd> tirer · <kbd>Clic droit</kbd> épauler<br>
     <kbd>R</kbd> recharger · <kbd>Maj</kbd> courir · <kbd>C</kbd> s'accroupir · <kbd>Espace</kbd> sauter · <kbd>Échap</kbd> pause
+  </div>
+  <div id="online">
+    <span class="t">👥 Chasser à deux, en ligne</span><br>
+    <button id="btnHost">Créer une partie</button> ou
+    <input id="codeIn" maxlength="4" placeholder="CODE" autocomplete="off" spellcheck="false"><button id="btnJoin">Rejoindre</button>
+    <div id="codeBig"></div>
+    <div id="onlineInfo">Un joueur crée la partie et donne le code à 4 caractères, l'autre le tape et clique sur « Rejoindre ». Même forêt, mêmes bêtes, chacun son score !</div>
   </div>
   <div class="go">▶ Cliquez pour partir à la chasse</div>
 </div>
@@ -126,6 +142,22 @@ function stick(parent, a, b, r, material) {
 const mtx = (x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0) =>
   new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), V(sx, sy, sz));
 let time = 0;
+
+/* Monde déterministe : même graine chez tous les joueurs → mêmes arbres, rochers, village.
+   (Math.random est rétabli juste avant la création du joueur et du gibier.) */
+const _realRandom = Math.random;
+{
+  let s = 1788 >>> 0;
+  Math.random = () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+
+/* État du mode en ligne (la logique réseau est plus bas, section « MODE EN LIGNE ») */
+const NET = {
+  on: false, host: false, client: false, joining: false, peer: null, conn: null, code: '', hadPartner: false,
+  byId: new Map(), rp: { pos: V(0, 0, 0), yaw: 0, crouch: false, sprint: false, moving: false, live: false }, rpOn: false,
+  av: null, avFirst: false, sendT: 0, snapT: 0, oScore: 0, hostStarted: false
+};
+const rpActive = () => NET.host && !!NET.conn && NET.rpOn && NET.rp.live;
 
 /* Vent : les feuillages et l'herbe ondulent */
 const windU = { value: 0 };
@@ -586,6 +618,8 @@ function animateRig(a, dt, o = {}) {
   }
 }
 
+Math.random = _realRandom;
+
 /* =====================================================================
    JOUEUR
    ===================================================================== */
@@ -596,15 +630,16 @@ player.feetY = H(player.pos.x, player.pos.z);
    GIBIER : création, IA, mort
    ===================================================================== */
 const animals = [];
-function createAnimal(type, x, z) {
+let animalSeq = 1;
+function createAnimal(type, x, z, id) {
   const T = TYPES[type], rig = buildRig(RIGS[type]);
   rig.root.position.set(x, H(x, z), z);
-  const a = { kind: 'animal', type, T, rig, hp: T.hp, state: 'idle', stateT: rand(0, 3), ang: rand(0, 6.28), tAng: 0, speed: 0, phase: rand(0, 6),
+  const a = { kind: 'animal', id: id ?? animalSeq++, type, T, rig, hp: T.hp, state: 'idle', stateT: rand(0, 3), ang: rand(0, 6.28), tAng: 0, speed: 0, phase: rand(0, 6),
     alarm: 0, react: 0, wounded: false, bloodT: 0, limpLeg: Math.floor(rand(0, 4)), seed: rand(0, 100), earTw: 0, deathT: 0,
     fallSide: Math.random() < 0.5 ? 1 : -1, turnSign: 1, pointed: false, fleeBias: 0 };
   a.tAng = a.ang;
   rig.root.traverse(o => { if (o.isMesh) o.userData.ent = a; });
-  scene.add(rig.root); animals.push(a); return a;
+  scene.add(rig.root); animals.push(a); NET.byId.set(a.id, a); return a;
 }
 function findSpawn(minDist) {
   for (let i = 0; i < 200; i++) {
@@ -612,6 +647,7 @@ function findSpawn(minDist) {
     if (Math.random() < 0.4) { const c = pick(CLEARINGS.slice(1)); x = c.x + rand(-c.r, c.r); z = c.z + rand(-c.r, c.r); }
     else { x = rand(-WORLD + 15, WORLD - 15); z = rand(-WORLD + 15, WORLD - 15); }
     if (Math.hypot(x - player.pos.x, z - player.pos.z) < minDist) continue;
+    if (rpActive() && Math.hypot(x - NET.rp.pos.x, z - NET.rp.pos.z) < minDist) continue;
     if (H(x, z) < WATER_Y + 0.3 || collide(x, z, 1.5)) continue;
     return [x, z];
   }
@@ -651,9 +687,13 @@ function animalCall(a, dist) {
 function updateAnimal(a, dt) {
   const r = a.rig, p = r.root.position, T = a.T;
   if (a.state === 'dead') { deadAnim(a, dt); return; }
-  const dx = p.x - player.pos.x, dz = p.z - player.pos.z, dist = Math.hypot(dx, dz);
-  r.root.visible = dist < 135;
-  const det = T.detect * (player.crouch ? 0.45 : 1) * (player.sprint ? 1.7 : 1) * (player.moving ? 1 : 0.55);
+  if (a.remote) { updatePuppet(a, dt); return; }
+  /* Le gibier réagit au chasseur le plus proche (moi, ou mon partenaire en ligne) */
+  let hn = player;
+  if (rpActive() && Math.hypot(p.x - NET.rp.pos.x, p.z - NET.rp.pos.z) < Math.hypot(p.x - player.pos.x, p.z - player.pos.z)) hn = NET.rp;
+  const dx = p.x - hn.pos.x, dz = p.z - hn.pos.z, dist = Math.hypot(dx, dz);
+  r.root.visible = Math.hypot(p.x - player.pos.x, p.z - player.pos.z) < 135;
+  const det = T.detect * (hn.crouch ? 0.45 : 1) * (hn.sprint ? 1.7 : 1) * (hn.moving ? 1 : 0.55);
   a.stateT -= dt; a.alarm -= dt;
   if (a.react > 0) { a.react -= dt; if (a.react <= 0) { a.alarm = Math.max(a.alarm, 5); startFlee(a); } }
   const calm = a.state === 'idle' || a.state === 'walk' || a.state === 'graze';
@@ -681,7 +721,10 @@ function updateAnimal(a, dt) {
     }
     case 'charge':
       target = T.run * 1.3; a.ang = lerpAngle(a.ang, Math.atan2(-dx, -dz), dt * 5);
-      if (dist < 1.8) { hurtPlayer(30, a); a.state = 'idle'; startFlee(a); a.alarm = 6; }
+      if (dist < 1.8) {
+        if (hn === player) hurtPlayer(30, p); else netSend({ t: 'hurt', dmg: 30, x: p.x, z: p.z });
+        a.state = 'idle'; startFlee(a); a.alarm = 6;
+      }
       else if (a.stateT <= 0) { a.state = 'idle'; startFlee(a); }
       break;
   }
@@ -704,6 +747,34 @@ function updateAnimal(a, dt) {
     if (a.bloodT <= 0) { a.bloodT = 0.3; addBlood(p.x + rand(-0.25, 0.25), p.z + rand(-0.25, 0.25), rand(0.07, 0.16)); }
   }
 }
+/* Invité : l'animal est une « marionnette » dont l'hôte envoie la position (≈10 fois/s) */
+function updatePuppet(a, dt) {
+  const r = a.rig, p = r.root.position, k = Math.min(1, dt * 9);
+  p.x += (a.nx - p.x) * k; p.z += (a.nz - p.z) * k;
+  a.ang = lerpAngle(a.ang, a.nang, k);
+  a.speed += (a.nspeed - a.speed) * Math.min(1, dt * 6);
+  p.y = H(p.x, p.z);
+  r.root.rotation.y = a.ang;
+  r.root.visible = Math.hypot(p.x - player.pos.x, p.z - player.pos.z) < 135;
+  const o = {};
+  if (a.state === 'graze') o.headDown = 1;
+  else if (a.state === 'alert') { o.alert = true; o.look = Math.atan2(player.pos.x - p.x, player.pos.z - p.z); }
+  else if (a.state === 'flee' || a.state === 'charge') o.tail = 'flag';
+  if (r.root.visible) animateRig(a, dt, o);
+  if (a.wounded && a.speed > 0.6) {
+    a.bloodT -= dt;
+    if (a.bloodT <= 0) { a.bloodT = 0.3; addBlood(p.x + rand(-0.25, 0.25), p.z + rand(-0.25, 0.25), rand(0.07, 0.16)); }
+  }
+}
+function deathFx(a) { // flaque de sang sous la bête abattue
+  const p = a.rig.root.position, sx = Math.cos(a.ang), sz = -Math.sin(a.ang), off = -a.fallSide * a.rig.c.legLen * 0.8;
+  a.pool = addBlood(p.x + sx * off, p.z + sz * off, 0.01); a.poolSize = a.rig.c.bodyLen + 0.4;
+}
+function puppetDie(a) {
+  a.state = 'dead'; a.deathT = 0; a.speed = 0;
+  a.rig.root.position.x = a.nx; a.rig.root.position.z = a.nz; a.ang = a.nang; a.rig.root.rotation.y = a.ang;
+  deathFx(a);
+}
 function deadAnim(a, dt) {
   const r = a.rig, c = r.c; a.deathT += dt;
   const k = smooth(Math.min(1, a.deathT / 0.8));
@@ -722,9 +793,9 @@ function deadAnim(a, dt) {
 }
 function removeAnimal(a) {
   scene.remove(a.rig.root);
-  animals.splice(animals.indexOf(a), 1);
+  animals.splice(animals.indexOf(a), 1); NET.byId.delete(a.id);
   if (dog.chase === a) { dog.chase = null; dog.state = 'follow'; }
-  if (animals.filter(b => b.state !== 'dead').length < 27) spawnGroup(pick(['cerfs', 'sangliers', 'lapins', 'cerfs']), 60);
+  if (!NET.client && animals.filter(b => b.state !== 'dead').length < 27) spawnGroup(pick(['cerfs', 'sangliers', 'lapins', 'cerfs']), 60);
   else rebuildHittables();
 }
 
@@ -1104,6 +1175,7 @@ const fmt = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2,
 
 overlay.addEventListener('click', () => {
   if (state === 'over') { location.reload(); return; }
+  if (NET.joining) return; // connexion en cours : on attend avant de lancer une partie
   initAudio(); renderer.domElement.requestPointerLock();
 });
 document.addEventListener('pointerlockchange', () => {
@@ -1112,7 +1184,7 @@ document.addEventListener('pointerlockchange', () => {
     state = 'play'; overlay.style.display = 'none';
   } else if (state === 'play') {
     state = 'pause'; overlay.style.display = 'flex'; aiming = false;
-    overlay.innerHTML = `<h1>⏸ Pause</h1><div class="box">Score : ${score} — Temps restant : ${fmt(timeLeft)}</div><div class="go">▶ Cliquez pour reprendre</div>`;
+    overlay.innerHTML = `<h1>⏸ Pause</h1><div class="box">Score : ${score} — Temps restant : ${fmt(timeLeft)}${NET.on ? '<br>👥 En ligne : la chasse continue pour votre partenaire !' : ''}</div><div class="go">▶ Cliquez pour reprendre</div>`;
   }
 });
 document.addEventListener('mousemove', e => {
@@ -1144,6 +1216,7 @@ function rebuildHittables() {
   for (const a of animals) a.rig.root.traverse(o => { if (o.isMesh) hittables.push(o); });
   for (const p of peasants) p.rig.root.traverse(o => { if (o.isMesh) hittables.push(o); });
   dog.rig.root.traverse(o => { if (o.isMesh) hittables.push(o); });
+  if (NET.av) NET.av.rig.root.traverse(o => { if (o.isMesh) hittables.push(o); });
 }
 function reload() {
   if (reloading || loaded >= 2 || reserve <= 0) return;
@@ -1166,50 +1239,67 @@ function shoot() {
   player.pitch = Math.min(1.5, player.pitch + 0.04);
   for (const a of animals) if (a.state !== 'dead') { const d = a.rig.root.position.distanceTo(player.pos); if (d < 90 && a.react <= 0 && a.state !== 'flee' && a.state !== 'charge') a.react = 0.1 + d / 90 * 0.5; }
   scareBirds();
+  if (NET.on) netSend({ t: 'shot', x: Math.round(player.pos.x * 100) / 100, z: Math.round(player.pos.z * 100) / 100 });
   const hit = raycaster.intersectObjects(hittables, false)[0];
   const ent = hit ? hit.object.userData.ent : null;
-  if (ent && ent.kind === 'animal' && ent.state !== 'dead') { hits++; onHitAnimal(ent, hit); return; }
+  if (ent && ent.kind === 'animal' && ent.state !== 'dead') { hits++; onHitAnimal(ent, !!hit.object.userData.head, hit.point, 'me'); return; }
+  if (ent && ent.kind === 'partenaire') { score -= 100; sOuch(); puff(hit.point, 0xffffff, 6); say(null, '⚠️ Ne tirez pas sur votre partenaire ! (−100 pts)'); return; }
   if (ent && ent.kind === 'paysan') { score -= 100; ent.jump = 0.6; sOuch(); puff(hit.point, 0xffffff, 6); say(ent.name, pick(OUCH) + ' (−100 pts)'); return; }
   if (ent && ent.kind === 'chien') { score -= 150; dog.yelp = 0.6; tone(900, 1300, 0.15, 0.2, 'triangle'); tone(1000, 1400, 0.15, 0.2, 'triangle', 0.18); say('Margot', 'Pas Médor, malheureux !! (−150 pts)'); return; }
   if (hit) puff(hit.point, hit.object === ground ? 0x5a4a30 : 0x8a6a40, 10);
   if (Math.random() < 0.3) say(pick(peasants).name, pick(MISS));
 }
-function onHitAnimal(a, hit) {
-  const head = !!hit.object.userData.head;
+/* who = 'me' (mon tir) ou 'peer' (tir du partenaire, traité par l'hôte).
+   Invité : les dégâts sont décidés par l'hôte, on lui envoie juste le tir. */
+function onHitAnimal(a, head, point, who = 'me') {
+  const ap = a.rig.root.position;
+  puff(point || V(ap.x, ap.y + 0.7, ap.z), 0x8a0000, 14);
+  addBlood(ap.x, ap.z, 0.3);
+  if (who === 'me') { const he = document.getElementById('hit'); he.style.color = head ? '#ff4040' : '#fff'; hitT = 0.25; }
+  if (NET.client && who === 'me') {
+    netSend({ t: 'hit', id: a.id, head: head ? 1 : 0 });
+    dog.chase = a; dog.state = 'chase'; dog.stateT = 12; dog.sit = false;
+    return;
+  }
   a.hp -= head ? 99 : 1;
-  puff(hit.point, 0x8a0000, 14);
-  addBlood(a.rig.root.position.x, a.rig.root.position.z, 0.3);
-  const he = document.getElementById('hit'); he.style.color = head ? '#ff4040' : '#fff'; hitT = 0.25;
-  if (a.hp <= 0) { killAnimal(a, head); return; }
+  if (a.hp <= 0) { killAnimal(a, head, who); return; }
   a.wounded = true;
-  const dist = a.rig.root.position.distanceTo(player.pos);
-  dog.chase = a; dog.state = 'chase'; dog.stateT = 12; dog.sit = false;
+  const dist = ap.distanceTo(who === 'me' ? player.pos : NET.rp.pos);
+  if (who === 'me') { dog.chase = a; dog.state = 'chase'; dog.stateT = 12; dog.sit = false; }
   if (a.T.aggressive && Math.random() < 0.7 && dist < 45) {
-    a.state = 'charge'; a.stateT = 4.5; sGrunt();
-    say(pick(peasants).name, "Attention ! Le sanglier est blessé, il te charge !");
+    a.state = 'charge'; a.stateT = 4.5;
+    if (who === 'me') { sGrunt(); say(pick(peasants).name, "Attention ! Le sanglier est blessé, il te charge !"); }
   } else {
     a.state = 'idle'; startFlee(a); a.alarm = 10;
-    say(null, `🩸 Touché ! Le ${a.T.nom} est blessé — suivez les traces de sang (et Médor) !`);
+    if (who === 'me') say(null, `🩸 Touché ! Le ${a.T.nom} est blessé — suivez les traces de sang (et Médor) !`);
   }
 }
-function killAnimal(a, head) {
+function killAnimal(a, head, who = 'me') {
   a.state = 'dead'; a.deathT = 0; a.speed = 0;
   const pts = a.T.pts * (head ? 2 : 1);
-  score += pts; tableau[a.type]++;
-  popup(`+${pts}${head ? ' 🎯' : ''}`);
-  const p = a.rig.root.position, sx = Math.cos(a.ang), sz = -Math.sin(a.ang), off = -a.fallSide * a.rig.c.legLen * 0.8;
-  a.pool = addBlood(p.x + sx * off, p.z + sz * off, 0.01); a.poolSize = a.rig.c.bodyLen + 0.4;
-  peasants.forEach(pz => { pz.cheer = 2.2; });
-  dog.chase = a; dog.state = 'fetch';
-  say(pick(peasants).name, `${pick(KILL)} ${head ? 'En pleine tête ! ' : ''}(+${pts})`);
-  tone(523, 523, 0.15, 0.1, 'triangle'); tone(659, 659, 0.15, 0.1, 'triangle', 0.15); tone(784, 784, 0.3, 0.1, 'triangle', 0.3);
+  deathFx(a);
+  if (who === 'me') {
+    score += pts; tableau[a.type]++;
+    popup(`+${pts}${head ? ' 🎯' : ''}`);
+    peasants.forEach(pz => { pz.cheer = 2.2; });
+    dog.chase = a; dog.state = 'fetch';
+    say(pick(peasants).name, `${pick(KILL)} ${head ? 'En pleine tête ! ' : ''}(+${pts})`);
+    tone(523, 523, 0.15, 0.1, 'triangle'); tone(659, 659, 0.15, 0.1, 'triangle', 0.15); tone(784, 784, 0.3, 0.1, 'triangle', 0.3);
+  } else { // abattu par mon partenaire : on lui renvoie ses points
+    netSend({ t: 'kill', id: a.id, pts, head: head ? 1 : 0, type: a.type });
+    say(null, `👥 Votre partenaire a abattu ${a.type === 'biche' ? 'une biche' : 'un ' + a.T.nom} (+${pts})`);
+  }
 }
-function hurtPlayer(dmg, from) {
+function hurtPlayer(dmg, from) { // from = { x, z } : d'où vient le coup
   player.health -= dmg; hurtA = 1; camShake = 0.6; sGrunt();
-  const fp = from.rig.root.position, dx = player.pos.x - fp.x, dz = player.pos.z - fp.z, d = Math.hypot(dx, dz) || 1;
+  const dx = player.pos.x - from.x, dz = player.pos.z - from.z, d = Math.hypot(dx, dz) || 1;
   player.pos.x += dx / d * 2.5; player.pos.z += dz / d * 2.5; player.vy = 5; player.onGround = false;
-  if (player.health <= 0) endGame("Vous avez été encorné par un sanglier !");
-  else say('Margot', "Doux Jésus ! Ça va, tu tiens debout ?");
+  if (player.health <= 0) {
+    if (NET.on) { // en ligne on ne quitte pas la partie : retour au village avec une pénalité
+      score -= 50; player.health = 100; player.pos.set(0, 0, 3); player.feetY = H(0, 3); player.vy = 0;
+      say('Margot', "On t'a ramassé et ramené au village ! (−50 pts)");
+    } else endGame("Vous avez été encorné par un sanglier !");
+  } else say('Margot', "Doux Jésus ! Ça va, tu tiens debout ?");
 }
 
 /* =====================================================================
@@ -1239,10 +1329,11 @@ function setDayTime(p) {
    MISES À JOUR
    ===================================================================== */
 function updatePlayer(dt) {
-  const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
-  const r = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
-  player.crouch = !!keys.KeyC;
-  player.sprint = !!(keys.ShiftLeft || keys.ShiftRight) && f > 0 && !player.crouch && !aiming;
+  const K = state === 'play' ? keys : {}; // en pause (en ligne, la chasse continue) le joueur ne bouge pas
+  const f = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0);
+  const r = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0);
+  player.crouch = !!K.KeyC;
+  player.sprint = !!(K.ShiftLeft || K.ShiftRight) && f > 0 && !player.crouch && !aiming;
   const inWater = H(player.pos.x, player.pos.z) < WATER_Y - 0.2;
   let sp = player.crouch ? 1.8 : player.sprint ? 8 : 4;
   if (aiming) sp = Math.min(sp, 2.2);
@@ -1254,7 +1345,7 @@ function updatePlayer(dt) {
   if (len > 0) { mx /= len; mz /= len; player.pos.x += mx * sp * dt; player.pos.z += mz * sp * dt; }
   pushOut(player.pos, 0.4);
   const gy = H(player.pos.x, player.pos.z);
-  if (keys.Space && player.onGround) { player.vy = 6.5; player.onGround = false; }
+  if (K.Space && player.onGround) { player.vy = 6.5; player.onGround = false; }
   player.vy -= 20 * dt; player.feetY += player.vy * dt;
   if (player.feetY <= gy) { if (!player.onGround) noise(0.12, 900, 0.15, 3); player.feetY = gy; player.vy = 0; player.onGround = true; }
   player.pos.y = player.feetY;
@@ -1378,6 +1469,7 @@ function drawMap() {
     else if (d < 30 || a.wounded || (dog.state === 'point' && dog.pointAt === a)) dot(p.x, p.z, a.wounded ? '#ff2020' : '#ff8a5a', 3);
   }
   for (const pz of peasants) dot(pz.rig.root.position.x, pz.rig.root.position.z, '#ffe27a', 2.5);
+  if (NET.av && NET.av.rig.root.visible) dot(NET.av.rig.root.position.x, NET.av.rig.root.position.z, '#5ad1ff', 3.5);
   dot(dog.rig.root.position.x, dog.rig.root.position.z, '#ffa030', 2.5);
   mctx.translate(R, R); mctx.rotate(-player.yaw);
   mctx.fillStyle = '#fff'; mctx.strokeStyle = '#000'; mctx.beginPath(); mctx.moveTo(0, -8); mctx.lineTo(5, 6); mctx.lineTo(0, 3); mctx.lineTo(-5, 6); mctx.closePath(); mctx.fill(); mctx.stroke();
@@ -1387,6 +1479,7 @@ function drawMap() {
 function updateHUD() {
   hudEl.innerHTML = `🏆 Score : <b>${score}</b><br>
     🦌 ${tableau.cerf} cerf · ${tableau.biche} biche · 🐗 ${tableau.sanglier} · 🐇 ${tableau.lapin}
+    ${NET.on ? (NET.conn ? `<br>👥 Partenaire : <b>${NET.oScore}</b>` : NET.host ? `<br>👥 Code <b>${NET.code}</b> · en attente d'un partenaire…` : '') : ''}
     ${player.crouch ? '<br>🤫 Accroupi — discret' : player.sprint ? '<br>🏃 Vous faites du bruit !' : ''}`;
   ammoEl.innerHTML = reloading ? '🔄 Rechargement…' : `Fusil : ${'●'.repeat(loaded)}${'○'.repeat(2 - loaded)}<br><small>Cartouches : ${reserve}</small>`;
   const p = 1 - timeLeft / GAME_TIME, hh = 15 + p * 4.5, h = Math.floor(hh), m = Math.floor((hh - h) * 60);
@@ -1399,7 +1492,8 @@ function updateHUD() {
 }
 
 function update(dt) {
-  timeLeft -= dt;
+  if (NET.client) { if (NET.hostStarted) timeLeft -= dt; else timeLeft = GAME_TIME; } // l'invité suit l'horloge de l'hôte
+  else timeLeft -= dt;
   if (timeLeft <= 0) { timeLeft = 0; endGame("Le soleil s'est couché, il faut rentrer au village !"); return; }
   setDayTime(1 - timeLeft / GAME_TIME);
   updatePlayer(dt);
@@ -1430,18 +1524,271 @@ function update(dt) {
   updateHUD();
 }
 
-function endGame(reason) {
+const vsText = () => score > NET.oScore ? '🏆 vous remportez la chasse !' : score < NET.oScore ? 'votre partenaire remporte la chasse' : 'égalité parfaite !';
+function refreshVs() { // le score final du partenaire peut arriver juste après la fin
+  const e = document.getElementById('oScoreEnd'); if (!e) return;
+  e.textContent = NET.oScore; document.getElementById('vsEnd').textContent = vsText();
+}
+function endGame(reason, fromNet = false) {
+  if (state === 'over') return;
   state = 'over';
   document.exitPointerLock();
+  if (NET.on) { if (NET.host && !fromNet) netSend({ t: 'end' }); netSend({ t: 'fin', sc: score }); }
   const rang = score < 200 ? 'Gueux maladroit' : score < 600 ? 'Brave paysan' : score < 1200 ? 'Garde-chasse du seigneur' : 'Grand Veneur du Roi 👑';
   const prec = shots ? Math.round(hits / shots * 100) : 0;
   overlay.style.display = 'flex';
   overlay.innerHTML = `<h1>Fin de la chasse</h1><h3>${reason}</h3>
     <div class="box">Score final : <b style="font-size:28px">${score}</b><br>
     🦌 Cerfs : ${tableau.cerf} · Biches : ${tableau.biche} · 🐗 Sangliers : ${tableau.sanglier} · 🐇 Lapins : ${tableau.lapin}<br>
-    🎯 Précision : ${prec}% (${hits}/${shots} tirs)<br><br>
+    🎯 Précision : ${prec}% (${hits}/${shots} tirs)<br>
+    ${NET.on && NET.hadPartner ? `👥 Partenaire : <b id="oScoreEnd">${NET.oScore}</b> — <span id="vsEnd">${vsText()}</span><br>` : ''}<br>
     Votre titre : <b>${rang}</b></div>
     <div class="go">▶ Cliquez pour rejouer</div>`;
+}
+
+/* =====================================================================
+   MODE EN LIGNE — 2 chasseurs dans la même forêt (PeerJS / WebRTC, connexion directe)
+   L'hôte crée la partie (code à 4 caractères) et simule tout le gibier ; l'invité reçoit
+   les positions des bêtes (≈10/s) et envoie ses tirs. Chacun garde son propre score.
+   ===================================================================== */
+const CODE_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', PEER_PREFIX = 'chasse-paysans-pc1001-';
+const TYPE_LIST = ['cerf', 'biche', 'sanglier', 'lapin'], STATE_LIST = ['idle', 'graze', 'walk', 'alert', 'flee', 'charge', 'dead'];
+const onlineEl = document.getElementById('online'), infoEl = document.getElementById('onlineInfo'), codeBigEl = document.getElementById('codeBig'),
+  btnHost = document.getElementById('btnHost'), btnJoin = document.getElementById('btnJoin'), codeIn = document.getElementById('codeIn');
+const netNum = v => (typeof v === 'number' && isFinite(v)) ? v : 0;
+const r2 = v => Math.round(v * 100) / 100;
+const netInfo = (txt, color = '#f3e6c4') => { infoEl.textContent = txt; infoEl.style.color = color; };
+const netLock = on => { btnHost.disabled = btnJoin.disabled = codeIn.disabled = on; };
+const netSend = m => { if (NET.conn && NET.conn.open) { try { NET.conn.send(m); } catch (e) { console.warn(e); } } };
+const sGunFar = d => { const att = Math.max(0.1, 1 - d / 130); noise(1.0, 1100, 0.9 * att, 5, true); tone(80, 40, 0.25, 0.3 * att); };
+
+onlineEl.addEventListener('click', e => e.stopPropagation()); // cliquer dans le panneau ne lance pas la chasse
+btnHost.addEventListener('click', () => netHost());
+btnJoin.addEventListener('click', () => netJoin());
+codeIn.addEventListener('input', e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4); });
+codeIn.addEventListener('keydown', e => { e.stopPropagation(); if (e.code === 'Enter' || e.code === 'NumpadEnter') netJoin(); });
+addEventListener('beforeunload', () => { if (NET.peer) NET.peer.destroy(); });
+
+function loadPeerJS() {
+  if (window.Peer) return Promise.resolve();
+  return new Promise((ok, ko) => {
+    const s = document.createElement('script');
+    s.src = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
+    s.onload = ok; s.onerror = () => ko(new Error('PeerJS non chargé'));
+    document.head.appendChild(s);
+  });
+}
+function netErrText(err) {
+  const t = err && err.type;
+  if (t === 'peer-unavailable') return 'Code introuvable : vérifie le code (ton pote doit avoir créé la partie et rester sur la page).';
+  if (t === 'browser-incompatible') return 'Ton navigateur ne gère pas WebRTC (essaie Chrome, Edge ou Firefox).';
+  if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(t)) return 'Impossible de joindre le serveur de connexion (réseau filtré ?). Réessaie plus tard ou sur un autre réseau.';
+  return 'Erreur de connexion (' + (t || 'inconnue') + ').';
+}
+
+// --- créer une partie (hôte) ---
+async function netHost() {
+  if (NET.on || NET.joining || state !== 'menu') return;
+  initAudio();
+  NET.joining = true; netLock(true); netInfo('Connexion au serveur…');
+  try { await loadPeerJS(); } catch (e) { NET.joining = false; netLock(false); return netInfo('Impossible de charger PeerJS : vérifie ta connexion internet.', '#ff9a7a'); }
+  const open = n => {
+    const code = Array.from({ length: 4 }, () => CODE_ABC[Math.floor(Math.random() * CODE_ABC.length)]).join('');
+    const peer = new Peer(PEER_PREFIX + code);
+    peer.on('open', () => {
+      if (state !== 'menu') { peer.destroy(); NET.joining = false; return; }
+      NET.peer = peer; NET.code = code; NET.on = NET.host = true; NET.joining = false;
+      codeBigEl.textContent = code; codeBigEl.style.display = 'block';
+      netInfo('Donne ce code à ton pote : il peut te rejoindre avant ou pendant la chasse. Clique sur l’écran (hors de ce cadre) pour commencer !', '#bfe9ff');
+    });
+    peer.on('connection', c => {
+      if (NET.conn) { c.on('open', () => { c.send({ t: 'full' }); setTimeout(() => c.close(), 500); }); return; }
+      netBind(c);
+    });
+    peer.on('error', err => {
+      if (err.type === 'unavailable-id' && n < 5) { peer.destroy(); open(n + 1); return; }
+      console.warn('PeerJS', err);
+      if (!NET.on) { NET.joining = false; peer.destroy(); netLock(false); netInfo(netErrText(err), '#ff9a7a'); }
+    });
+  };
+  open(0);
+}
+
+// --- rejoindre une partie avec un code (invité) ---
+async function netJoin() {
+  if (NET.on || NET.joining || state !== 'menu') return;
+  const code = codeIn.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (code.length !== 4) return netInfo('Le code fait 4 caractères (ex. X7K2).', '#ff9a7a');
+  initAudio();
+  NET.joining = true; netLock(true); netInfo('Connexion à la partie ' + code + '…');
+  const fail = txt => {
+    NET.joining = false; NET.conn = null;
+    if (NET.peer) { NET.peer.destroy(); NET.peer = null; }
+    netLock(false); netInfo(txt, '#ff9a7a');
+  };
+  try { await loadPeerJS(); } catch (e) { return fail('Impossible de charger PeerJS : vérifie ta connexion internet.'); }
+  const peer = new Peer(); NET.peer = peer;
+  peer.on('open', () => {
+    netBind(peer.connect(PEER_PREFIX + code, { reliable: true }));
+    setTimeout(() => { if (NET.joining && !NET.on && NET.peer === peer) fail('Pas de réponse de l’hôte : vérifie le code, ou le réseau bloque la connexion directe (Wi-Fi d’école…).'); }, 15000);
+  });
+  peer.on('error', err => { console.warn('PeerJS', err); if (!NET.on && NET.peer === peer) fail(netErrText(err)); });
+}
+
+function netBind(c) {
+  c.on('open', () => {
+    NET.conn = c; NET.hadPartner = true; NET.oScore = 0; NET.rpOn = false;
+    if (NET.host) {
+      netInfo('Partenaire connecté ✔ Clique sur l’écran pour chasser !', '#9dff9d');
+      if (state === 'play' || state === 'pause') say(null, '👥 Un partenaire a rejoint la chasse !');
+    } else {
+      NET.on = NET.client = true; NET.joining = false; NET.hostStarted = false;
+      // le gibier est simulé par l'hôte : on retire le nôtre, les « marionnettes » arriveront de l'hôte
+      for (const a of [...animals]) scene.remove(a.rig.root);
+      animals.length = 0; NET.byId.clear(); rebuildHittables();
+      netInfo('Connecté ✔ Clique sur l’écran (hors de ce cadre) pour chasser avec l’hôte !', '#9dff9d');
+    }
+  });
+  c.on('data', m => netMsg(c, m));
+  c.on('close', () => netLost(c));
+  c.on('error', e => { console.warn('Connexion', e); netLost(c); });
+}
+
+function netLost(c) {
+  if (c !== NET.conn) return;
+  NET.conn = null; NET.rpOn = false;
+  if (NET.av) NET.av.rig.root.visible = false;
+  if (NET.host) {
+    netInfo('Ton partenaire s’est déconnecté. Il peut revenir avec le même code.', '#ff9a7a');
+    if (state === 'play' || state === 'pause') say(null, '👥 Votre partenaire a quitté la chasse.');
+  } else if (state === 'menu') {
+    netInfo('Connexion perdue avec l’hôte. Rechargement…', '#ff9a7a'); setTimeout(() => location.reload(), 1500);
+  } else endGame("L'hôte a quitté la chasse.", true);
+}
+
+function netMsg(c, m) {
+  if (c !== NET.conn || !m || typeof m !== 'object') return;
+  switch (m.t) {
+    case 'p': { // position / état du partenaire
+      const rp = NET.rp;
+      rp.pos.set(clamp(netNum(m.x), -R_TREES, R_TREES), netNum(m.y), clamp(netNum(m.z), -R_TREES, R_TREES));
+      rp.yaw = netNum(m.yw); rp.crouch = !!m.c; rp.sprint = !!m.s; rp.moving = !!m.m; rp.live = !!m.pl;
+      NET.rpOn = true; NET.oScore = netNum(m.sc);
+      break;
+    }
+    case 'an': if (NET.client) applySnapshot(m); break;
+    case 'hit': { // l'invité a touché une bête : l'hôte tranche
+      const a = NET.byId.get(netNum(m.id));
+      if (NET.host && a && !a.remote && a.state !== 'dead') onHitAnimal(a, !!m.head, null, 'peer');
+      break;
+    }
+    case 'shot': { // coup de fusil du partenaire : bruit lointain, fumée, bêtes alertées (côté hôte)
+      const sx = netNum(m.x), sz = netNum(m.z);
+      sGunFar(Math.hypot(sx - player.pos.x, sz - player.pos.z));
+      if (NET.av && NET.av.rig.root.visible) { const p = NET.av.rig.root.position; for (let i = 0; i < 4; i++) smoke(V(p.x, p.y + 1.35, p.z), V(rand(-0.3, 0.3), 0.4, rand(-0.3, 0.3)), 2.5, 0.7, 0xdadada, 0.4); }
+      if (NET.host) for (const a of animals) if (a.state !== 'dead') {
+        const ap = a.rig.root.position, d = Math.hypot(ap.x - sx, ap.z - sz);
+        if (d < 90 && a.react <= 0 && a.state !== 'flee' && a.state !== 'charge') a.react = 0.1 + d / 90 * 0.5;
+      }
+      break;
+    }
+    case 'kill': { // l'hôte confirme ma prise
+      if (!NET.client || !TYPE_LIST.includes(m.type)) break;
+      const pts = clamp(netNum(m.pts), 0, 400), head = !!m.head;
+      score += pts; tableau[m.type]++;
+      popup(`+${pts}${head ? ' 🎯' : ''}`);
+      peasants.forEach(pz => { pz.cheer = 2.2; });
+      const a = NET.byId.get(netNum(m.id));
+      if (a && a.state !== 'dead') { puppetDie(a); dog.chase = a; dog.state = 'fetch'; }
+      say(pick(peasants).name, `${pick(KILL)} ${head ? 'En pleine tête ! ' : ''}(+${pts})`);
+      tone(523, 523, 0.15, 0.1, 'triangle'); tone(659, 659, 0.15, 0.1, 'triangle', 0.15); tone(784, 784, 0.3, 0.1, 'triangle', 0.3);
+      break;
+    }
+    case 'hurt': // un sanglier m'a chargé (décidé par l'hôte)
+      if (NET.client && state !== 'over') hurtPlayer(clamp(netNum(m.dmg), 0, 40), { x: netNum(m.x), z: netNum(m.z) });
+      break;
+    case 'end': if (NET.client && state !== 'over') endGame("Le soleil s'est couché, il faut rentrer au village !", true); break;
+    case 'fin': NET.oScore = netNum(m.sc); refreshVs(); break;
+    case 'full': netInfo('Cette partie a déjà deux chasseurs.', '#ff9a7a'); break;
+  }
+}
+
+/* Hôte → invité : toutes les bêtes, ≈10 fois par seconde */
+function sendSnapshot() {
+  const arr = animals.map(a => {
+    const p = a.rig.root.position;
+    return [a.id, TYPE_LIST.indexOf(a.type), r2(p.x), r2(p.z), r2(a.ang), STATE_LIST.indexOf(a.state), r2(a.speed), a.wounded ? 1 : 0];
+  });
+  netSend({ t: 'an', a: arr, tl: Math.round(timeLeft * 10) / 10, g: (state === 'play' || state === 'pause') ? 1 : 0 });
+}
+function applySnapshot(m) {
+  if (!Array.isArray(m.a)) return;
+  NET.hostStarted = !!m.g;
+  if (NET.hostStarted) timeLeft = clamp(netNum(m.tl), 0, GAME_TIME);
+  const seen = new Set(); let created = false;
+  for (const e of m.a) {
+    if (!Array.isArray(e)) continue;
+    const id = netNum(e[0]), type = TYPE_LIST[netNum(e[1])], st = STATE_LIST[netNum(e[5])];
+    if (!type || !st) continue;
+    const x = clamp(netNum(e[2]), -R_TREES, R_TREES), z = clamp(netNum(e[3]), -R_TREES, R_TREES), ang = netNum(e[4]);
+    seen.add(id);
+    let a = NET.byId.get(id);
+    if (!a) {
+      a = createAnimal(type, x, z, id); a.remote = true; a.ang = ang; created = true;
+      a.nx = x; a.nz = z; a.nang = ang; a.nspeed = 0;
+    }
+    a.nx = x; a.nz = z; a.nang = ang; a.nspeed = netNum(e[6]); a.wounded = !!e[7];
+    if (st === 'dead') { if (a.state !== 'dead') puppetDie(a); }
+    else if (a.state !== 'dead') a.state = st;
+  }
+  for (const a of [...animals]) if (a.remote && !seen.has(a.id) && a.state !== 'dead') removeAnimal(a); // l'hôte l'a retirée
+  if (created) rebuildHittables();
+}
+
+/* Avatar du partenaire */
+function buildAvatar() {
+  const rig = buildPeasant({ shirt: 0xe9e2cf, vest: 0x2a5a8a, pants: 0x4a3a2a, hair: 0x2a1a10, hat: 'beret' });
+  mesh(B(0.05, 0.06, 1.0), M(0x2a2a2a, { metalness: 0.4 }), rig.arms[0].el, 0, -0.26, 0.38); // le fusil
+  const av = { kind: 'partenaire', rig, phase: 0, ang: 0, speed: 0, jump: 0, cheer: 0, pointT: 0, seed: 7.7 };
+  rig.root.traverse(o => { if (o.isMesh) o.userData.ent = av; });
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64;
+  const g = cv.getContext('2d'), label = NET.host ? 'Joueur 2' : 'Hôte';
+  g.font = 'bold 34px Georgia'; g.textAlign = 'center'; g.lineWidth = 6; g.strokeStyle = 'rgba(0,0,0,.8)'; g.fillStyle = '#9fe3ff';
+  g.strokeText(label, 128, 44); g.fillText(label, 128, 44);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false }));
+  sp.scale.set(1.6, 0.4, 1); sp.position.y = 2.15; rig.root.add(sp);
+  scene.add(rig.root); NET.av = av; NET.avFirst = true; rebuildHittables();
+}
+function updateAvatar(dt) {
+  const show = !!NET.conn && NET.rpOn && NET.rp.live;
+  if (!NET.av) { if (!show) return; buildAvatar(); }
+  const av = NET.av, root = av.rig.root, p = root.position;
+  root.visible = show;
+  if (!show) { NET.avFirst = true; return; }
+  const t = NET.rp.pos, k = Math.min(1, dt * 10);
+  if (NET.avFirst) { p.set(t.x, t.y, t.z); NET.avFirst = false; }
+  const ox = p.x, oz = p.z;
+  p.x += (t.x - p.x) * k; p.z += (t.z - p.z) * k; p.y = H(p.x, p.z);
+  const sp = Math.min(9, Math.hypot(p.x - ox, p.z - oz) / Math.max(dt, 1e-3));
+  av.speed += (sp - av.speed) * Math.min(1, dt * 8);
+  av.ang = lerpAngle(av.ang, NET.rp.yaw + Math.PI, dt * 10);
+  root.rotation.y = av.ang;
+  root.scale.y += ((NET.rp.crouch ? 0.8 : 1) - root.scale.y) * Math.min(1, dt * 8);
+  animPeasant(av, dt);
+}
+
+/* Appelé à chaque image (dans tous les états) */
+function netTick(dt) {
+  if (!NET.on) return;
+  NET.sendT -= dt;
+  if (NET.conn && NET.sendT <= 0) {
+    NET.sendT = 1 / 15;
+    netSend({ t: 'p', x: r2(player.pos.x), y: r2(player.pos.y), z: r2(player.pos.z), yw: r2(player.yaw),
+      c: player.crouch ? 1 : 0, s: player.sprint ? 1 : 0, m: player.moving ? 1 : 0, pl: state === 'play' ? 1 : 0, sc: score });
+  }
+  if (NET.host && NET.conn) { NET.snapT -= dt; if (NET.snapT <= 0) { NET.snapT = 0.1; sendSnapshot(); } }
+  updateAvatar(dt);
 }
 
 /* =====================================================================
@@ -1460,7 +1807,8 @@ function loop() {
   requestAnimationFrame(loop);
   const dt = Math.min(clock.getDelta(), 0.05);
   time += dt; windU.value = time;
-  if (state === 'play') update(dt);
+  netTick(dt);
+  if (state === 'play' || (state === 'pause' && NET.on)) update(dt); // en ligne, la chasse continue même en pause
   else if (state === 'menu') {
     player.yaw += dt * 0.07;
     camera.position.set(player.pos.x, player.feetY + 1.7, player.pos.z);
