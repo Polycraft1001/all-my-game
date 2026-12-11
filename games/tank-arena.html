@@ -22,7 +22,7 @@
     background: repeating-conic-gradient(from 0deg at 50% 45%, #f3dca6 0deg 9deg, #e6c27f 9deg 18deg); }
   #menu::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 45%, rgba(60,30,10,.6) 100%); }
   .panel { position: relative; z-index: 1; background: var(--cream); border: 4px solid var(--ink); border-radius: 18px; padding: 24px 30px; width: min(470px, 92vw);
-    box-shadow: 8px 8px 0 var(--ink); }
+    box-shadow: 8px 8px 0 var(--ink); max-height: 96vh; overflow-y: auto; }
   h1 { margin: 0 0 2px; font-size: 40px; text-align: center; color: var(--red); letter-spacing: 1px; font-weight: 400;
     -webkit-text-stroke: 2px var(--ink); text-shadow: 4px 4px 0 var(--ink); transform: rotate(-2deg); }
   .sub { text-align: center; color: #6b4a2a; margin-bottom: 14px; font-size: 15px; font-style: italic; }
@@ -70,7 +70,7 @@
   #topbar > div { background: var(--cream); border: 3px solid var(--ink); border-radius: 10px; padding: 4px 12px; font-size: 14px; white-space: nowrap; box-shadow: 3px 3px 0 var(--ink); }
   #topbar button { width: auto; margin: 0; padding: 4px 12px; font-size: 13px; box-shadow: 3px 3px 0 var(--ink); }
   #room b { color: var(--red); letter-spacing: 2px; font-size: 16px; font-weight: 400; }
-  #hpcard { position: absolute; left: 14px; bottom: 14px; padding: 8px 14px 10px; min-width: 190px; transform: rotate(-1.5deg); }
+  #hpcard { position: absolute; left: 14px; bottom: 14px; padding: 8px 14px 10px; min-width: 210px; transform: rotate(-1.5deg); }
   #hpcard .top { display: flex; align-items: center; gap: 10px; }
   #hpl { background: var(--ink); color: var(--cream); border-radius: 6px; padding: 0 7px; font-size: 18px; }
   #hearts { font-size: 26px; color: var(--red); letter-spacing: 2px; -webkit-text-stroke: 1px var(--ink); line-height: 1; }
@@ -79,8 +79,13 @@
   .bar { height: 10px; margin-top: 7px; background: #c9b080; border: 2px solid var(--ink); border-radius: 6px; overflow: hidden; }
   #rlfill { height: 100%; width: 100%; background: var(--yellow); }
   #rltxt { font-size: 11px; margin-top: 3px; color: #6b4a2a; font-family: Georgia, serif; font-weight: 700; }
+  #pwbox { display: none; margin-top: 8px; padding-top: 6px; border-top: 2px dashed #8a6a40; }
+  #pwl { font-size: 15px; letter-spacing: .5px; }
+  #pwbox .bar { margin-top: 4px; }
+  #pwfill { height: 100%; width: 100%; background: var(--blue); }
+  #pwbox.end #pwl { animation: blink .3s steps(2) infinite; }
   #mini { position: absolute; right: 14px; bottom: 14px; border-radius: 10px; border: 3px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); }
-  #chatbox { position: absolute; left: 14px; bottom: 120px; width: min(380px, 60vw); pointer-events: auto; display: none; }
+  #chatbox { position: absolute; left: 14px; bottom: 160px; width: min(380px, 60vw); pointer-events: auto; display: none; }
   #hint { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); font-size: 13px; color: var(--cream); text-shadow: 1px 1px 0 var(--ink), -1px -1px 0 var(--ink), 1px -1px 0 var(--ink), -1px 1px 0 var(--ink); font-weight: 700; white-space: nowrap; }
   #lost { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(30,15,5,.75); z-index: 20; text-align: center; }
 </style>
@@ -112,7 +117,7 @@
       <button id="bJoin" class="join">Rejoindre</button>
     </div>
     <div id="status"></div>
-    <div class="help"><b>Aucune souris nécessaire !</b><br>ZQSD / WASD / flèches : avancer, reculer, tourner<br><b>Espace : tirer</b> (le canon tire droit devant le tank)<br>+ / − : zoom · Entrée : chat (en ligne) · M : son · Échap : quitter<br>Les obus rebondissent une fois · Croix rouges = soin</div>
+    <div class="help"><b>Aucune souris nécessaire !</b><br>ZQSD / WASD / flèches : avancer, reculer, tourner<br><b>Espace : tirer</b> (le canon tire droit devant le tank)<br>+ / − : zoom · Entrée : chat (en ligne) · M : son · Échap : quitter<br>Les obus rebondissent une fois · Croix rouges = soin<br><b>Badges = pouvoirs :</b> ⚡ Turbo · 🔥 Rafale · 🛡️ Bouclier · 🔱 Triple tir · 💣 Méga obus</div>
   </div>
 </div>
 
@@ -138,6 +143,7 @@
     <div class="top"><span id="hpl">PV</span><span id="hearts">♥♥♥♥</span></div>
     <div class="bar"><div id="rlfill"></div></div>
     <div id="rltxt">Canon chargé</div>
+    <div id="pwbox"><div id="pwl"></div><div class="bar"><div id="pwfill"></div></div></div>
   </div>
   <canvas id="mini" width="200" height="130"></canvas>
   <div id="chatbox"><input id="chatIn" maxlength="80" placeholder="Message… (Entrée pour envoyer, Échap pour annuler)"></div>
@@ -162,6 +168,19 @@ const DIFF = {
   normal:    { err: .14, react: .35, tol: .12, lead: .6, rlm: 1.3 },
   difficile: { err: .05, react: .15, tol: .07, lead: 1,  rlm: 1.0 }
 };
+// ---- BOOSTS À POUVOIRS ----
+const POWERS = {
+  turbo:    { n: 'TURBO',      d: 'Vitesse ×1,6',             ic: '⚡', c: '#f2b632', dur: 8 },
+  rafale:   { n: 'RAFALE',     d: 'Tir 2,5× plus rapide',     ic: '🔥', c: '#ef7b2d', dur: 7 },
+  bouclier: { n: 'BOUCLIER',   d: 'Aucun dégât reçu',         ic: '🛡️', c: '#3d9ad6', dur: 6 },
+  triple:   { n: 'TRIPLE TIR', d: '3 obus en éventail',       ic: '🔱', c: '#8e4fb8', dur: 8 },
+  mega:     { n: 'MÉGA OBUS',  d: 'Obus géants, dégâts ×2',   ic: '💣', c: '#d8382e', dur: 8 }
+};
+const PKEYS = Object.keys(POWERS);
+const BOOST_RESPAWN = 12;
+const hexOf = c => parseInt(c.slice(1), 16);
+const randPower = () => PKEYS[Math.floor(Math.random() * PKEYS.length)];
+
 const WALLS = [
   {x:0,y:0,w:W,h:20},{x:0,y:H-20,w:W,h:20},{x:0,y:0,w:20,h:H},{x:W-20,y:0,w:20,h:H},
   {x:300,y:250,w:220,h:40},{x:300,y:250,w:40,h:200},
@@ -174,6 +193,7 @@ const WALLS = [
   {x:650,y:500,w:60,h:60},{x:W-710,y:500,w:60,h:60},{x:650,y:H-560,w:60,h:60},{x:W-710,y:H-560,w:60,h:60}
 ];
 const KITS = [{x:240,y:H/2},{x:W-240,y:H/2},{x:800,y:450},{x:1200,y:850}];
+const BOOSTS = [{x:1000,y:330},{x:1000,y:970},{x:480,y:650},{x:1520,y:650},{x:1200,y:450},{x:800,y:850}];
 const SPAWNS = [{x:90,y:90},{x:W-90,y:90},{x:90,y:H-90},{x:W-90,y:H-90},{x:W/2,y:80},{x:W/2,y:H-80},{x:600,y:H/2},{x:W-600,y:H/2},{x:500,y:120},{x:W-500,y:H-120}];
 
 // ================== OUTILS ==================
@@ -199,10 +219,11 @@ function pushOut(t) {
     } else { const d = Math.sqrt(d2); t.x = nx + dx/d*R; t.y = ny + dy/d*R; }
   }
 }
-// Déplacement partagé par l'hôte ET par la prédiction côté client
+// Déplacement partagé par l'hôte ET par la prédiction côté client (Turbo = vitesse ×1,6)
 function moveTank(t, i, dt, push) {
-  t.a += ((i.r ? 1 : 0) - (i.l ? 1 : 0)) * ROT * dt;
-  const mv = ((i.u ? 1 : 0) - (i.d ? 0.6 : 0)) * SPEED * dt;
+  const boost = t.pw === 'turbo' ? 1.6 : 1;
+  t.a += ((i.r ? 1 : 0) - (i.l ? 1 : 0)) * ROT * (boost > 1 ? 1.2 : 1) * dt;
+  const mv = ((i.u ? 1 : 0) - (i.d ? 0.6 : 0)) * SPEED * boost * dt;
   t.x += Math.cos(t.a) * mv; t.y += Math.sin(t.a) * mv;
   if (push) pushOut(t);
 }
@@ -222,20 +243,23 @@ let mode = null;           // 'solo' | 'host' | 'client'
 let myId = 'host';
 let diffKey = 'normal';
 let G = null;
-let S = { tanks: {}, bullets: [], kits: [], winner: null };
+let S = { tanks: {}, bullets: [], kits: [], boosts: [], winner: null };
 let snaps = [];            // tampon d'interpolation (client)
-let P = { x: 0, y: 0, a: 0, ok: false }, HIST = [], seq = 0; // prédiction (client)
+let P = { x: 0, y: 0, a: 0, ok: false, pw: 0 }, HIST = [], seq = 0; // prédiction (client)
 let peer = null, conns = {}, hostConn = null, roomCode = '';
 let netEvents = [];
-let feed = [], shake = 0, myReload = 0, ping = 0;
+let feed = [], shake = 0, myReload = 0, myRlMax = RELOAD, ping = 0;
 let chatOpen = false;
 const aim = { x: W/2, y: H/2 };
 
-function newGame() { G = { tanks: [], bullets: [], kits: KITS.map(k => ({...k, t: 0})), winner: null, winT: 0 }; }
+function newGame() {
+  G = { tanks: [], bullets: [], kits: KITS.map(k => ({...k, t: 0})),
+        boosts: BOOSTS.map(b => ({...b, t: 2 + Math.random() * 4, ty: randPower()})), winner: null, winT: 0 };
+}
 function freeColor() { const used = G.tanks.map(t => t.c); return COLORS.find(c => !used.includes(c)) || COLORS[G.tanks.length % COLORS.length]; }
 function makeTank(id, name, isBot) {
   const t = { id, name, isBot, x: 0, y: 0, a: 0, ta: 0, hp: 100, alive: true, rt: 0, k: 0, d: 0, rl: 0, c: freeColor(), seq: 0, lastChat: 0,
-              inp: { u:0, d:0, l:0, r:0, a:0, f:0 }, ai: {} };
+              pw: 0, pt: 0, inp: { u:0, d:0, l:0, r:0, a:0, f:0 }, ai: {} };
   spawn(t); G.tanks.push(t); return t;
 }
 function spawn(t) {
@@ -246,7 +270,7 @@ function spawn(t) {
     md += Math.random() * 150;
     if (md > bs) { bs = md; best = s; }
   }
-  t.x = best.x; t.y = best.y; t.hp = 100; t.alive = true; t.rl = 0.5;
+  t.x = best.x; t.y = best.y; t.hp = 100; t.alive = true; t.rl = 0.5; t.pw = 0; t.pt = 0;
   t.a = Math.atan2(H/2 - t.y, W/2 - t.x); t.ta = t.a; t.inp.a = t.a; t.ai = {};
 }
 function addBot() {
@@ -264,23 +288,38 @@ function ev(e) { localFx(e); netEvents.push(e); }
 function step(dt) {
   if (G.winner) {
     G.winT -= dt;
-    if (G.winT <= 0) { G.winner = null; G.bullets = []; G.tanks.forEach(t => { t.k = 0; t.d = 0; spawn(t); }); ev({k:'msg', s:'Nouvelle manche !'}); }
+    if (G.winT <= 0) {
+      G.winner = null; G.bullets = []; G.tanks.forEach(t => { t.k = 0; t.d = 0; spawn(t); });
+      G.boosts.forEach(b => { b.t = 2 + Math.random() * 3; b.ty = randPower(); });
+      ev({k:'msg', s:'Nouvelle manche !'});
+    }
   }
   const D = DIFF[diffKey];
   for (const t of G.tanks) {
     if (!t.alive) { t.rt -= dt; if (t.rt <= 0 && !G.winner) spawn(t); continue; }
     if (G.winner) continue;
+    // durée du pouvoir
+    if (t.pw) { t.pt -= dt; if (t.pt <= 0) { t.pw = 0; t.pt = 0; } }
     if (t.isBot) botThink(t, dt);
     const i = t.inp;
     moveTank(t, i, dt, false);
     t.ta = t.a;                       // canon FIXE : il tire toujours devant le tank
     t.rl -= dt;
     if (i.f && t.rl <= 0) {
-      t.rl = RELOAD * (t.isBot ? D.rlm : 1);
-      const bx = t.x + Math.cos(t.ta) * (R + 24), by = t.y + Math.sin(t.ta) * (R + 24);
-      if (!inWall(bx, by) && los(t.x, t.y, bx, by)) {
-        G.bullets.push({ x: bx, y: by, vx: Math.cos(t.ta) * BSPEED, vy: Math.sin(t.ta) * BSPEED, o: t.id, l: 1.8, b: 1 });
-        ev({k:'shot', x: Math.round(bx), y: Math.round(by), a: +t.ta.toFixed(2), o: t.id});
+      const rl = RELOAD * (t.isBot ? D.rlm : 1) * (t.pw === 'rafale' ? 0.4 : 1);
+      t.rl = rl;
+      const big = t.pw === 'mega', angs = t.pw === 'triple' ? [-0.2, 0, 0.2] : [0];
+      let fired = false;
+      for (const da of angs) {
+        const a = t.ta + da, bx = t.x + Math.cos(a) * (R + 24), by = t.y + Math.sin(a) * (R + 24);
+        if (inWall(bx, by) || !los(t.x, t.y, bx, by)) continue;
+        G.bullets.push({ x: bx, y: by, vx: Math.cos(a) * BSPEED * (big ? .85 : 1), vy: Math.sin(a) * BSPEED * (big ? .85 : 1),
+                         o: t.id, l: 1.8, b: 1, dm: big ? DMG * 2 : DMG, g: big ? 1 : 0 });
+        fired = true;
+      }
+      if (fired) {
+        const mx = t.x + Math.cos(t.ta) * (R + 24), my = t.y + Math.sin(t.ta) * (R + 24);
+        ev({k:'shot', x: Math.round(mx), y: Math.round(my), a: +t.ta.toFixed(2), o: t.id, r: +rl.toFixed(2), g: big ? 1 : 0});
       }
     }
   }
@@ -306,11 +345,14 @@ function step(dt) {
     }
     if (dead) { G.bullets.splice(k, 1); continue; }
     b.x = nx; b.y = ny;
+    const hr = R + (b.g ? 9 : 4);
     for (const t of G.tanks) {
       if (!t.alive || (t.id === b.o && b.b > 0)) continue;
-      if ((t.x - b.x)**2 + (t.y - b.y)**2 < (R+4)**2) {
-        t.hp -= DMG; G.bullets.splice(k, 1);
-        ev({k:'hit', x: Math.round(b.x), y: Math.round(b.y), o: b.o, v: t.id});
+      if ((t.x - b.x)**2 + (t.y - b.y)**2 < hr * hr) {
+        G.bullets.splice(k, 1);
+        if (t.pw === 'bouclier') { ev({k:'block', x: Math.round(b.x), y: Math.round(b.y), o: b.o, v: t.id}); break; }
+        t.hp -= b.dm || DMG;
+        ev({k:'hit', x: Math.round(b.x), y: Math.round(b.y), o: b.o, v: t.id, g: b.g ? 1 : 0});
         if (t.hp <= 0) kill(t, b.o);
         break;
       }
@@ -322,9 +364,19 @@ function step(dt) {
       t.hp = Math.min(100, t.hp + 50); kit.t = 15; ev({k:'heal', x: kit.x, y: kit.y}); break;
     }
   }
+  // ramassage des boosts
+  for (const bo of G.boosts) {
+    if (bo.t > 0) { bo.t -= dt; continue; }
+    for (const t of al) if (t.alive && Math.hypot(t.x - bo.x, t.y - bo.y) < R + 20) {
+      t.pw = bo.ty; t.pt = POWERS[bo.ty].dur;
+      ev({k:'pow', x: bo.x, y: bo.y, ty: bo.ty, o: t.id, n: t.name});
+      bo.t = BOOST_RESPAWN; bo.ty = randPower();
+      break;
+    }
+  }
 }
 function kill(v, killerId) {
-  v.alive = false; v.rt = 3; v.d++; v.hp = 0;
+  v.alive = false; v.rt = 3; v.d++; v.hp = 0; v.pw = 0; v.pt = 0;
   const k = G.tanks.find(t => t.id === killerId);
   if (k && k !== v) { k.k++; if (k.k >= WIN && !G.winner) { G.winner = k.name; G.winT = 6; } }
   ev({k:'boom', x: Math.round(v.x), y: Math.round(v.y)});
@@ -340,7 +392,7 @@ function botThink(t, dt) {
     let best = null, bs = 1e9;
     for (const o of G.tanks) if (o !== t && o.alive) {
       const d = Math.hypot(o.x - t.x, o.y - t.y), vis = los(t.x, t.y, o.x, o.y);
-      const s = d * (vis ? 1 : 1.8);
+      const s = d * (vis ? 1 : 1.8) * (o.pw === 'bouclier' ? 2.5 : 1);   // évite de viser un tank avec bouclier
       if (s < bs) { bs = s; best = o; }
     }
     ai.target = best ? best.id : null;
@@ -355,15 +407,22 @@ function botThink(t, dt) {
     for (const k of G.kits) if (k.t <= 0) { const d = Math.hypot(k.x - t.x, k.y - t.y); if (d < kd) { kd = d; kb = k; } }
     if (kb && kd < 700) want = Math.atan2(kb.y - t.y, kb.x - t.x);
   }
+  // les bots vont chercher un boost proche s'ils n'en ont pas
+  if (want === undefined && !t.pw) {
+    let bb = null, bd = 1e9;
+    for (const b of G.boosts) if (b.t <= 0) { const d = Math.hypot(b.x - t.x, b.y - t.y); if (d < bd) { bd = d; bb = b; } }
+    if (bb && bd < 420 && los(t.x, t.y, bb.x, bb.y)) want = Math.atan2(bb.y - t.y, bb.x - t.x);
+  }
   const tg = G.tanks.find(o => o.id === ai.target && o.alive);
   if (tg) {
     const dx = tg.x - t.x, dy = tg.y - t.y, d = Math.hypot(dx, dy), base = Math.atan2(dy, dx);
     if (ai.vis) {
-      const tt = d / BSPEED, sp = (tg.inp.u ? 1 : tg.inp.d ? -0.6 : 0) * SPEED * D.lead;
+      const tt = d / BSPEED, sp = (tg.inp.u ? 1 : tg.inp.d ? -0.6 : 0) * SPEED * (tg.pw === 'turbo' ? 1.6 : 1) * D.lead;
       const px = tg.x + Math.cos(tg.a) * sp * tt, py = tg.y + Math.sin(tg.a) * sp * tt;
       const aimA = Math.atan2(py - t.y, px - t.x) + ai.err;
       const off = angDiff(aimA, t.a);
-      if (Math.abs(off) < D.tol && d < 800) inp.f = 1;
+      const tol = D.tol * (t.pw === 'triple' ? 2 : 1);
+      if (Math.abs(off) < tol && d < 800) inp.f = 1;
       if (want === undefined) {
         aiming = true;
         if (off > 0.04) inp.r = 1; else if (off < -0.04) inp.l = 1;
@@ -454,9 +513,10 @@ function broadcast() {
   if (ids.length) {
     const msg = {
       t: 's',
-      tk: G.tanks.map(t => [t.id, t.name, t.c, Math.round(t.x), Math.round(t.y), +t.a.toFixed(3), +t.ta.toFixed(3), Math.max(0, t.hp), t.alive ? 1 : 0, t.k, t.d, Math.ceil(t.rt), t.isBot ? 1 : 0]),
-      b: G.bullets.map(b => [Math.round(b.x), Math.round(b.y), Math.round(b.vx), Math.round(b.vy)]),
+      tk: G.tanks.map(t => [t.id, t.name, t.c, Math.round(t.x), Math.round(t.y), +t.a.toFixed(3), +t.ta.toFixed(3), Math.max(0, t.hp), t.alive ? 1 : 0, t.k, t.d, Math.ceil(t.rt), t.isBot ? 1 : 0, t.pw || 0, +(t.pt || 0).toFixed(1)]),
+      b: G.bullets.map(b => [Math.round(b.x), Math.round(b.y), Math.round(b.vx), Math.round(b.vy), b.g ? 1 : 0]),
       kt: G.kits.map(k => k.t > 0 ? 1 : 0),
+      bo: G.boosts.map(b => b.t > 0 ? 0 : b.ty),
       ev: netEvents,
       w: G.winner,
       ack: 0
@@ -493,10 +553,10 @@ function joinOnline(code) {
 function onSnap(m) {
   const now = performance.now(), map = {}, seen = new Set();
   for (const a of m.tk) {
-    const [id, name, c, x, y, an, ta, hp, al, k, d, rt, bot] = a;
+    const [id, name, c, x, y, an, ta, hp, al, k, d, rt, bot, pw, pt] = a;
     let t = S.tanks[id];
     if (!t) t = S.tanks[id] = { id, x, y, a: an, ta };
-    Object.assign(t, { name, c, hp, alive: !!al, k, d, rt, isBot: !!bot, sx: x, sy: y, sa: an, sta: ta });
+    Object.assign(t, { name, c, hp, alive: !!al, k, d, rt, isBot: !!bot, sx: x, sy: y, sa: an, sta: ta, pw: POWERS[pw] ? pw : 0, pt: pt || 0 });
     map[id] = [x, y, an, ta];
     seen.add(id);
     if (id === myId) reconcile(t, m.ack || 0);
@@ -504,16 +564,17 @@ function onSnap(m) {
   for (const id in S.tanks) if (!seen.has(id)) delete S.tanks[id];
   snaps.push({ t: now, m: map });
   while (snaps.length > 2 && now - snaps[0].t > 1000) snaps.shift();
-  S.bullets = m.b.map(b => ({ x: b[0], y: b[1], vx: b[2], vy: b[3] }));
-  S.kits = m.kt; S.winner = m.w;
+  S.bullets = m.b.map(b => ({ x: b[0], y: b[1], vx: b[2], vy: b[3], g: b[4] || 0 }));
+  S.kits = m.kt; S.boosts = m.bo || []; S.winner = m.w;
   m.ev.forEach(localFx);
 }
 // Prédiction côté client : on rejoue les entrées pas encore confirmées par l'hôte
 function reconcile(t, ack) {
   if (!t.alive) { P.ok = false; HIST = []; return; }
-  if (!P.ok) { P = { x: t.sx, y: t.sy, a: t.sa, ok: true }; HIST = []; return; }
+  if (!P.ok) { P = { x: t.sx, y: t.sy, a: t.sa, ok: true, pw: t.pw }; HIST = []; return; }
+  P.pw = t.pw;
   HIST = HIST.filter(h => h.s > ack);
-  const r = { x: t.sx, y: t.sy, a: t.sa };
+  const r = { x: t.sx, y: t.sy, a: t.sa, pw: t.pw };
   for (const h of HIST) moveTank(r, h.i, h.dt, true);
   const ex = r.x - P.x, ey = r.y - P.y;
   if (Math.hypot(ex, ey) > 120) { P.x = r.x; P.y = r.y; P.a = r.a; }
@@ -602,25 +663,27 @@ function sfxNoise(dur, freq, vol) {
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
   src.connect(f); f.connect(g); g.connect(AC.destination); src.start(t, Math.random() * .5); src.stop(t + dur);
 }
-function sfxTone(f0, f1, dur, vol, type = 'sine') {
+function sfxTone(f0, f1, dur, vol, type = 'sine', delay = 0) {
   if (!AC || muted || vol < .01) return;
-  const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain();
+  const t = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain();
   o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
-  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + dur);
+  g.gain.setValueAtTime(0.0001, AC.currentTime); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g); g.connect(AC.destination); o.start(AC.currentTime); o.stop(t + dur);
 }
+// petit arpège « power-up » façon dessin animé
+function sfxPower(vol) { [523, 659, 784, 1046].forEach((f, i) => sfxTone(f, f, .1, .14 * vol, 'square', i * .07)); }
 function toggleMute() { muted = !muted; localStorage.setItem('tankMute', muted ? '1' : '0'); $('mute').textContent = muted ? 'Muet' : 'Son'; }
 $('mute').textContent = muted ? 'Muet' : 'Son';
 
 // ================== RENDU 3D « CARTOON ANNÉES 30 » ==================
 let renderer = null, scene, camera, sun, hiQ = true, filmOn = true, camZoom = 1;
 let fire, smoke;  // systèmes de particules
-const TM = new Map(), bulletPool = [], kitMeshes = [], flashes = [], comics = [];
+const TM = new Map(), bulletPool = [], kitMeshes = [], boostMeshes = [], flashes = [], comics = [];
 const camT = { x: W/2, z: H/2 };
 const tmpV = new THREE.Vector3();
 let aimRing, aimLine;
 
-const GEO = {}, MAT = {};
+const GEO = {}, MAT = {}, PW_TEX = {};
 let GRAD, INK;
 const inkCache = new Map();
 
@@ -657,6 +720,20 @@ function canvasTex(size, draw, rx, ry) {
 function boxUV(geo, w, h, d, s) {
   const uv = geo.attributes.uv, dims = [[d,h],[d,h],[w,d],[w,d],[w,h],[w,h]];
   for (let f = 0; f < 6; f++) for (let v = 0; v < 4; v++) { const i = f*4 + v; uv.setXY(i, uv.getX(i) * dims[f][0] / s, uv.getY(i) * dims[f][1] / s); }
+}
+// badge rond (crème + liseré coloré + contour encre) avec l'icône du pouvoir
+function badgeTex(p) {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  g.beginPath(); g.arc(64, 64, 56, 0, 7); g.fillStyle = '#1a1008'; g.fill();
+  g.beginPath(); g.arc(64, 64, 50, 0, 7); g.fillStyle = p.c; g.fill();
+  g.beginPath(); g.arc(64, 64, 39, 0, 7); g.fillStyle = '#f6e7c4'; g.fill();
+  g.lineWidth = 3; g.strokeStyle = '#1a1008'; g.stroke();
+  g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.ellipse(46, 34, 14, 7, -0.6, 0, 7); g.fill();
+  g.font = '48px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#1a1008';
+  g.fillText(p.ic, 64, 68);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
 // --- particules « bouffées de dessin animé » : disques pleins avec un liseré d'encre
@@ -724,7 +801,10 @@ function comic(x, y, word, color) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 128;
   const g = c.getContext('2d');
   g.translate(128, 64); g.rotate((Math.random() - .5) * .4);
-  g.font = '64px "Bowlby One", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = '64px "Bowlby One", Impact, sans-serif';
+  const tw = g.measureText(word).width;
+  if (tw > 220) g.font = Math.floor(64 * 220 / tw) + 'px "Bowlby One", Impact, sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
   g.lineJoin = 'round'; g.lineWidth = 14; g.strokeStyle = '#1a1008'; g.strokeText(word, 0, 0);
   g.fillStyle = color; g.fillText(word, 0, 0);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
@@ -837,10 +917,15 @@ function initGfx() {
   GEO.muzzle = new THREE.CylinderGeometry(4.4, 3.6, 7, 10);
   GEO.eye = new THREE.SphereGeometry(4.2, 12, 10);
   GEO.pupil = new THREE.SphereGeometry(2, 8, 6);
+  GEO.aura = new THREE.RingGeometry(31, 38, 32, 1);
+  GEO.auraDots = new THREE.RingGeometry(40, 43, 8, 1, 0, Math.PI * 2);
+  GEO.bubble = new THREE.SphereGeometry(42, 22, 16);
   MAT.track = toon(0x3a2a1e);
   MAT.wheel = toon(0xefdcb2);
   MAT.eye = toon(0xffffff);
   MAT.pupil = new THREE.MeshBasicMaterial({ color: 0x1a1008 });
+  MAT.bubble = new THREE.MeshBasicMaterial({ color: 0x8fd8ff, transparent: true, opacity: .28, depthWrite: false });
+  MAT.bubbleRim = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .55, depthWrite: false, side: THREE.BackSide });
 
   // obus = boulets de canon noirs avec reflet
   GEO.bullet = new THREE.SphereGeometry(5, 12, 10);
@@ -849,6 +934,7 @@ function initGfx() {
   MAT.bullet = new THREE.MeshBasicMaterial({ color: 0x1a1008 });
   MAT.shine = new THREE.MeshBasicMaterial({ color: 0xffffff });
   MAT.trail = new THREE.MeshBasicMaterial({ color: 0xfff3cf, transparent: true, opacity: .7, depthWrite: false });
+  MAT.trailMega = new THREE.MeshBasicMaterial({ color: 0xff7a2a, transparent: true, opacity: .8, depthWrite: false });
 
   // trousses de soin
   const kitOn = toon(0xf4ead2), kitOff = toon(0x7d7060);
@@ -861,12 +947,34 @@ function initGfx() {
     scene.add(base, cross); kitMeshes.push({ base, cross, kitOn, kitOff });
   }
 
+  // boosts : socle coloré + badge flottant avec l'icône du pouvoir
+  for (const k of PKEYS) PW_TEX[k] = badgeTex(POWERS[k]);
+  const padGeo = new THREE.CylinderGeometry(24, 27, 5, 28);
+  const starGeo = new THREE.RingGeometry(28, 34, 5, 1);
+  for (const b of BOOSTS) {
+    const padMat = toon(0x7d7060);
+    const pad = inked(new THREE.Mesh(padGeo, padMat), 1.5); pad.position.set(b.x, 2.5, b.y); pad.receiveShadow = hiQ;
+    const starMat = new THREE.MeshBasicMaterial({ color: 0xfff3cf, transparent: true, opacity: .8, depthWrite: false });
+    const star = new THREE.Mesh(starGeo, starMat); star.rotation.x = -Math.PI / 2; star.position.set(b.x, 5.5, b.y);
+    const badge = new THREE.Sprite(new THREE.SpriteMaterial({ map: PW_TEX.turbo, transparent: true }));
+    badge.scale.set(44, 44, 1); badge.position.set(b.x, 34, b.y);
+    scene.add(pad, star, badge);
+    boostMeshes.push({ pad, padMat, star, starMat, badge, ty: null });
+  }
+
   // aide à la visée (sans souris) : ligne pointillée + cible devant le canon
   aimRing = new THREE.Mesh(new THREE.RingGeometry(9, 13, 28), new THREE.MeshBasicMaterial({ color: 0xfff3cf, transparent: true, opacity: .9, depthTest: false }));
   aimRing.rotation.x = -Math.PI / 2; aimRing.renderOrder = 20; scene.add(aimRing);
   aimLine = new THREE.Group();
   const dotGeo = new THREE.CircleGeometry(2.6, 10), dotMat = new THREE.MeshBasicMaterial({ color: 0xfff3cf, transparent: true, opacity: .75, depthTest: false });
   for (let d = 60; d < AIM_D - 10; d += 18) { const m = new THREE.Mesh(dotGeo, dotMat); m.rotation.x = -Math.PI / 2; m.position.x = d; m.renderOrder = 19; aimLine.add(m); }
+  // lignes latérales visibles seulement avec le Triple tir
+  aimLine.userData.side = [];
+  for (const s of [-0.2, 0.2]) {
+    const g = new THREE.Group(); g.rotation.y = -s;
+    for (let d = 60; d < AIM_D - 30; d += 22) { const m = new THREE.Mesh(dotGeo, dotMat); m.rotation.x = -Math.PI / 2; m.position.x = d; m.renderOrder = 19; g.add(m); }
+    aimLine.add(g); aimLine.userData.side.push(g);
+  }
   scene.add(aimLine);
 
   fire = new PS(1200, 3); smoke = new PS(1500, 2);
@@ -930,22 +1038,36 @@ function makeTankMesh(t) {
     add(GEO.eye, MAT.eye, 0, 0, z, eyes, 0.9);
     add(GEO.pupil, MAT.pupil, 3, 0.6, z, eyes, 0);
   }
+  // aura colorée au sol quand le tank a un pouvoir
+  const auraMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .85, depthWrite: false });
+  const aura = new THREE.Group(); aura.position.y = 1.5; aura.visible = false; g.add(aura);
+  const ar = new THREE.Mesh(GEO.aura, auraMat); ar.rotation.x = -Math.PI / 2; aura.add(ar);
+  const ad = new THREE.Mesh(GEO.auraDots, auraMat); ad.rotation.x = -Math.PI / 2; aura.add(ad);
+  // bulle du bouclier
+  const bubble = new THREE.Group(); bubble.position.y = 18; bubble.visible = false; g.add(bubble);
+  const bIn = new THREE.Mesh(GEO.bubble, MAT.bubble); bIn.renderOrder = 15; bubble.add(bIn);
+  const bRim = new THREE.Mesh(GEO.bubble, MAT.bubbleRim); bRim.scale.setScalar(1.04); bRim.renderOrder = 14; bubble.add(bRim);
   // étiquette (pseudo + vie)
   const lc = document.createElement('canvas'); lc.width = 256; lc.height = 80;
   const ltex = new THREE.CanvasTexture(lc); ltex.colorSpace = THREE.SRGBColorSpace;
   const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: ltex, depthTest: false, transparent: true }));
   label.scale.set(100, 31, 1); label.position.y = 70; label.renderOrder = 30; g.add(label);
   scene.add(g);
-  return { g, tur, brl, eyes, hullMat, turMat, label, lc, ltex, key: '', alive: null, c: t.c, recoil: 0, lx: t.x, ly: t.y, dust: 0, smk: 0,
+  return { g, tur, brl, eyes, hullMat, turMat, auraMat, aura, bubble, label, lc, ltex, key: '', alive: null, c: t.c, pw: '', recoil: 0, lx: t.x, ly: t.y, dust: 0, smk: 0, pfx: 0,
            ph: Math.random() * 6, blink: 1 + Math.random() * 3 };
 }
 function drawLabel(o, t, isMe) {
-  const key = t.name + '|' + t.hp + '|' + isMe;
+  const key = t.name + '|' + t.hp + '|' + isMe + '|' + (t.pw || '');
   if (key === o.key) return; o.key = key;
   const c = o.lc.getContext('2d'); c.clearRect(0, 0, 256, 80);
   c.font = '24px "Bowlby One", Impact, sans-serif'; c.textAlign = 'center'; c.lineJoin = 'round';
   c.lineWidth = 7; c.strokeStyle = '#1a1008'; c.strokeText(t.name, 128, 30);
   c.fillStyle = isMe ? '#f2b632' : '#fff6dc'; c.fillText(t.name, 128, 30);
+  if (t.pw && POWERS[t.pw]) {
+    const nw = c.measureText(t.name).width;
+    c.font = '22px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
+    c.fillText(POWERS[t.pw].ic, Math.max(16, 128 - nw / 2 - 16), 29);
+  }
   c.fillStyle = '#1a1008'; c.fillRect(44, 44, 168, 20);
   c.fillStyle = '#f6e7c4'; c.fillRect(48, 48, 160, 12);
   c.fillStyle = t.hp > 50 ? '#4fa83d' : t.hp > 25 ? '#f2b632' : '#d8382e';
@@ -954,7 +1076,7 @@ function drawLabel(o, t, isMe) {
   o.ltex.needsUpdate = true;
 }
 function disposeTank(o) {
-  scene.remove(o.g); o.hullMat.dispose(); o.turMat.dispose(); o.ltex.dispose(); o.label.material.dispose();
+  scene.remove(o.g); o.hullMat.dispose(); o.turMat.dispose(); o.auraMat.dispose(); o.ltex.dispose(); o.label.material.dispose();
 }
 function updateTankMesh(o, t, dt, isMe, now) {
   o.g.position.set(t.x, 0, t.y);
@@ -970,6 +1092,32 @@ function updateTankMesh(o, t, dt, isMe, now) {
     o.tur.position.y = t.alive ? 21 : 18; o.tur.rotation.x = t.alive ? 0 : 0.35;
     o.label.visible = t.alive; o.eyes.visible = t.alive;
   }
+  // effets des pouvoirs
+  const pw = t.alive && POWERS[t.pw] ? t.pw : '';
+  if (o.pw !== pw) {
+    o.pw = pw;
+    o.aura.visible = !!pw;
+    if (pw) o.auraMat.color.set(POWERS[pw].c);
+    o.bubble.visible = pw === 'bouclier';
+    const s = pw === 'mega' ? 1.55 : 1; o.brl.scale.set(1, s, s);
+  }
+  if (pw) {
+    o.aura.rotation.y += dt * 2.5;
+    o.aura.scale.setScalar(1 + Math.sin(now * .01) * .07);
+    if (pw === 'bouclier') {
+      o.bubble.scale.setScalar(1 + Math.sin(now * .012) * .05);
+      MAT.bubble.opacity = .22 + Math.sin(now * .02) * .07;
+    }
+    if (pw === 'rafale' && (o.pfx -= dt) <= 0) {
+      o.pfx = .12;
+      const ca = Math.cos(t.a), sa = Math.sin(t.a);
+      emit(fire, t.x + ca * 44, 26, t.y + sa * 44, (Math.random() - .5) * 20, 30, (Math.random() - .5) * 20, .3, 0xff9a3a, 9, 3);
+    }
+    if (pw === 'triple' && (o.pfx -= dt) <= 0) {
+      o.pfx = .2;
+      emit(fire, t.x + (Math.random() - .5) * 50, 6, t.y + (Math.random() - .5) * 50, 0, 50, 0, .6, 0xc58ae8, 7, 2, 0, .97);
+    }
+  }
   if (t.alive) {
     drawLabel(o, t, isMe);
     const sp = Math.hypot(t.x - o.lx, t.y - o.ly) / Math.max(dt, 1e-3);
@@ -984,6 +1132,10 @@ function updateTankMesh(o, t, dt, isMe, now) {
       const ca = Math.cos(t.a), sa = Math.sin(t.a);
       for (const side of [-15.5, 15.5]) emit(smoke, t.x - ca * 24 - sa * side, 4, t.y - sa * 24 + ca * side,
         (Math.random() - .5) * 20, 14 + Math.random() * 12, (Math.random() - .5) * 20, .7, 0xe6d2a2, 8, 22, 0, .95, 1);
+      // Turbo : traînée d'étincelles jaunes derrière le tank
+      if (pw === 'turbo') for (let i = 0; i < 2; i++)
+        emit(fire, t.x - ca * 28 + (Math.random() - .5) * 20, 10, t.y - sa * 28 + (Math.random() - .5) * 20,
+          -ca * 80 + (Math.random() - .5) * 30, 20, -sa * 80 + (Math.random() - .5) * 30, .35, i ? 0xffe27a : 0xfff6e0, 11, 3);
     }
   } else {
     o.g.scale.set(1, 1, 1);
@@ -1000,6 +1152,7 @@ function makeBullet() {
   g.add(new THREE.Mesh(GEO.bullet, MAT.bullet));
   const sh = new THREE.Mesh(GEO.shine, MAT.shine); sh.position.set(1.5, 2.8, 1.2); g.add(sh);
   const tr = new THREE.Mesh(GEO.trail, MAT.trail); tr.rotation.z = -Math.PI / 2; tr.position.x = -17; g.add(tr);
+  g.userData.trail = tr;
   scene.add(g); return g;
 }
 
@@ -1013,26 +1166,41 @@ function localFx(e) {
   const gfx = !!renderer;
   if (e.k === 'shot') {
     if (gfx) {
-      const ca = Math.cos(e.a), sa = Math.sin(e.a);
+      const ca = Math.cos(e.a), sa = Math.sin(e.a), m = e.g ? 1.6 : 1;
       for (let i = 0; i < 7; i++) { const sp = 60 + Math.random() * 140, s = (Math.random() - .5) * .8;
-        emit(fire, e.x, BH, e.y, Math.cos(e.a + s) * sp, (Math.random() - .3) * 40, Math.sin(e.a + s) * sp, .18, i % 2 ? 0xffe27a : 0xff9a3a, 18, 5); }
-      for (let i = 0; i < 5; i++) emit(smoke, e.x + ca * 6, BH, e.y + sa * 6, ca * 50 + (Math.random() - .5) * 40, 20 + Math.random() * 20, sa * 50 + (Math.random() - .5) * 40, .7, 0xfff6e0, 12, 26, 0, .92, 1);
-      flash(e.x, e.y, 2, .07);
+        emit(fire, e.x, BH, e.y, Math.cos(e.a + s) * sp, (Math.random() - .3) * 40, Math.sin(e.a + s) * sp, .18, i % 2 ? 0xffe27a : 0xff9a3a, 18 * m, 5); }
+      for (let i = 0; i < 5; i++) emit(smoke, e.x + ca * 6, BH, e.y + sa * 6, ca * 50 + (Math.random() - .5) * 40, 20 + Math.random() * 20, sa * 50 + (Math.random() - .5) * 40, .7, 0xfff6e0, 12 * m, 26 * m, 0, .92, 1);
+      flash(e.x, e.y, 2 * m, .07);
       const o = TM.get(e.o); if (o) o.recoil = 1;
     }
-    if (e.o === myId) myReload = RELOAD;
-    sfxNoise(.22, 1100, .35 * v); sfxTone(150, 45, .18, .25 * v, 'triangle');
+    if (e.o === myId) { myReload = e.r || RELOAD; myRlMax = myReload; if (e.g) shake = Math.max(shake, 5); }
+    sfxNoise(.22, e.g ? 600 : 1100, .35 * v); sfxTone(e.g ? 100 : 150, 45, .18, .25 * v, 'triangle');
   } else if (e.k === 'spark') {
     if (gfx) burst(fire, e.x, BH, e.y, 8, 170, .3, [0xffe27a, 0xfff6e0], 7, 2, 380, .97, 1, 40);
     sfxNoise(.05, 4000, .07 * v);
   } else if (e.k === 'hit') {
-    if (gfx) { burst(fire, e.x, BH, e.y, 12, 220, .35, [0xff9a3a, 0xffe27a], 9, 2, 380, .96, 1, 60);
+    if (gfx) { burst(fire, e.x, BH, e.y, e.g ? 22 : 12, 220, .35, [0xff9a3a, 0xffe27a], 9, 2, 380, .96, 1, 60);
       burst(smoke, e.x, BH, e.y, 6, 60, .6, [0xfff6e0], 12, 26, 0, .93, 1, 20); flash(e.x, e.y, 1.5, .1);
-      if (e.o === myId || e.v === myId) comic(e.x, e.y, 'PAF !', '#f2b632'); }
-    if (e.v === myId) { dmgT = 1; shake = Math.max(shake, 7); }
+      if (e.o === myId || e.v === myId) comic(e.x, e.y, e.g ? 'BAOUM !' : 'PAF !', '#f2b632'); }
+    if (e.v === myId) { dmgT = 1; shake = Math.max(shake, e.g ? 11 : 7); }
     else if (e.o === myId) { hitT = 1; sfxTone(1300, 1300, .06, .12, 'square'); }
     if (near) shake = Math.max(shake, 3);
     sfxNoise(.15, 2600, .3 * v);
+  } else if (e.k === 'block') {
+    if (gfx) { burst(fire, e.x, BH, e.y, 12, 200, .35, [0x8fd8ff, 0xffffff], 9, 2, 300, .96, 1, 50);
+      if (e.o === myId || e.v === myId) comic(e.x, e.y, 'BLOQUÉ !', '#8fd8ff'); }
+    if (e.o === myId) hitT = .5;
+    sfxTone(1500, 700, .14, .18 * v, 'triangle');
+  } else if (e.k === 'pow') {
+    const p = POWERS[e.ty]; if (!p) return;
+    if (gfx) {
+      burst(fire, e.x, 24, e.y, 20, 200, .6, [hexOf(p.c), 0xfff6e0, 0xffe27a], 12, 3, 250, .95, 1, 90);
+      flash(e.x, e.y, 2.5, .25);
+      comic(e.x, e.y, p.n + ' !', p.c);
+    }
+    if (e.o === myId) showPop(p.ic + ' ' + p.n, p.d + ' pendant ' + p.dur + ' s');
+    else if (e.n) addFeed(`${e.n} a pris ${p.ic} ${p.n}`);
+    sfxPower(e.o === myId ? 1 : .5 * v);
   } else if (e.k === 'boom') {
     if (gfx) {
       burst(fire, e.x, 20, e.y, hiQ ? 30 : 16, 250, .7, [0xff7a2a, 0xffd04a, 0xffefa0], 36, 10, -40, .93, 1, 60);
@@ -1067,6 +1235,10 @@ function renderFeed() { $('feed').innerHTML = feed.map(f => `<div>${f.h}</div>`)
 function viewTanks() { return mode === 'client' ? Object.values(S.tanks) : (G ? G.tanks : []); }
 function viewBullets() { return mode === 'client' ? S.bullets : (G ? G.bullets : []); }
 function kitReady(i) { return mode === 'client' ? !S.kits[i] : (G ? G.kits[i].t <= 0 : true); }
+function boostType(i) {
+  const ty = mode === 'client' ? S.boosts[i] : (G && G.boosts[i].t <= 0 ? G.boosts[i].ty : 0);
+  return POWERS[ty] ? ty : 0;
+}
 function winner() { return mode === 'client' ? S.winner : (G ? G.winner : null); }
 
 function render3D(dt) {
@@ -1082,12 +1254,33 @@ function render3D(dt) {
   // obus
   const bl = viewBullets();
   while (bulletPool.length < bl.length) bulletPool.push(makeBullet());
-  bulletPool.forEach((m, i) => { const b = bl[i]; m.visible = !!b; if (b) { m.position.set(b.x, BH, b.y); m.rotation.y = -Math.atan2(b.vy, b.vx); } });
+  bulletPool.forEach((m, i) => {
+    const b = bl[i]; m.visible = !!b;
+    if (b) {
+      m.position.set(b.x, BH, b.y); m.rotation.y = -Math.atan2(b.vy, b.vx);
+      m.scale.setScalar(b.g ? 1.9 : 1); m.userData.trail.material = b.g ? MAT.trailMega : MAT.trail;
+    }
+  });
   // soins
   KITS.forEach((k, i) => {
     const o = kitMeshes[i], r = kitReady(i);
     o.cross.visible = r; o.base.material = r ? o.kitOn : o.kitOff;
     o.cross.rotation.y += dt * 2; o.cross.position.y = 26 + Math.sin(now / 300 + i) * 4;
+  });
+  // boosts
+  BOOSTS.forEach((b, i) => {
+    const o = boostMeshes[i], ty = boostType(i);
+    if (o.ty !== ty) {
+      o.ty = ty;
+      o.badge.visible = o.star.visible = !!ty;
+      if (ty) { o.badge.material.map = PW_TEX[ty]; o.badge.material.needsUpdate = true; o.padMat.color.set(POWERS[ty].c); o.starMat.color.set(POWERS[ty].c); }
+      else o.padMat.color.set(0x7d7060);
+    }
+    if (ty) {
+      const s = 44 + Math.sin(now / 180 + i) * 4;
+      o.badge.scale.set(s, s, 1); o.badge.position.y = 36 + Math.sin(now / 280 + i * 2) * 6;
+      o.star.rotation.z += dt * 1.5;
+    }
   });
   // onomatopées
   for (let i = comics.length - 1; i >= 0; i--) {
@@ -1105,6 +1298,7 @@ function render3D(dt) {
     aimRing.position.set(aim.x, 2, aim.y);
     aimLine.position.set(me.x, 2, me.y); aimLine.rotation.y = -me.a;
     aimRing.material.color.set(myReload > 0 ? 0xd8382e : 0xfff3cf);
+    for (const g of aimLine.userData.side) g.visible = me.pw === 'triple';
   }
   // caméra : suit le tank, légèrement en avant dans la direction du canon
   const fx = me ? me.x : W/2, fz = me ? me.y : H/2;
@@ -1132,6 +1326,12 @@ function drawMinimap(tanks) {
   mctx.fillStyle = '#e8d6ad'; mctx.fillRect(0, 0, mw, mh);
   mctx.fillStyle = '#8a3b22'; for (const w of WALLS) mctx.fillRect(w.x*ms, w.y*ms, Math.max(1, w.w*ms), Math.max(1, w.h*ms));
   KITS.forEach((k, i) => { if (kitReady(i)) { mctx.fillStyle = '#d8382e'; mctx.fillRect(k.x*ms - 2, k.y*ms - 2, 4, 4); } });
+  BOOSTS.forEach((b, i) => {
+    const ty = boostType(i); if (!ty) return;
+    mctx.fillStyle = POWERS[ty].c; mctx.strokeStyle = '#1a1008'; mctx.lineWidth = 1;
+    mctx.beginPath(); mctx.moveTo(b.x*ms, b.y*ms - 4); mctx.lineTo(b.x*ms + 4, b.y*ms); mctx.lineTo(b.x*ms, b.y*ms + 4); mctx.lineTo(b.x*ms - 4, b.y*ms); mctx.closePath();
+    mctx.fill(); mctx.stroke();
+  });
   for (const t of tanks) if (t.alive) {
     mctx.fillStyle = t.c; mctx.strokeStyle = '#1a1008'; mctx.lineWidth = t.id === myId ? 2 : 1;
     mctx.beginPath(); mctx.arc(t.x*ms, t.y*ms, t.id === myId ? 4.5 : 3, 0, 7); mctx.fill(); mctx.stroke();
@@ -1149,8 +1349,18 @@ function updateHud(dt) {
     const hp = Math.max(0, me.hp), n = Math.ceil(hp / 25);
     $('hearts').textContent = me.alive ? '♥'.repeat(n) + '♡'.repeat(Math.max(0, 4 - n)) : 'K.O.';
     $('hpcard').classList.toggle('low', me.alive && n <= 1);
-    $('rlfill').style.width = (100 * (1 - myReload / RELOAD)) + '%';
+    $('rlfill').style.width = (100 * (1 - myReload / Math.max(myRlMax, .01))) + '%';
     $('rltxt').textContent = myReload > 0 ? 'Rechargement…' : 'Canon chargé : Espace !';
+    // pouvoir actif
+    const p = me.alive && POWERS[me.pw] ? POWERS[me.pw] : null;
+    $('pwbox').style.display = p ? 'block' : 'none';
+    if (p) {
+      const left = Math.max(0, me.pt || 0);
+      $('pwl').textContent = `${p.ic} ${p.n} · ${Math.ceil(left)} s`;
+      $('pwfill').style.width = (100 * clamp(left / p.dur, 0, 1)) + '%';
+      $('pwfill').style.background = p.c;
+      $('pwbox').classList.toggle('end', left < 2);
+    }
   }
   const w = winner();
   let msg = '';
@@ -1161,7 +1371,7 @@ function updateHud(dt) {
   scoreTimer -= dt; if (scoreTimer > 0) return; scoreTimer = .25;
   const ts = [...tanks].sort((a, b) => b.k - a.k || a.d - b.d);
   $('score').innerHTML = `<div class="l hd"><span>Joueur</span><span>K.O. / Morts</span></div>` +
-    ts.map(t => `<div class="l ${t.id === myId ? 'me' : ''}"><span><span style="color:${esc(t.c)};-webkit-text-stroke:1px #1a1008">■</span> ${esc(t.name)}${t.isBot ? '' : ' ★'}</span><span>${t.k} / ${t.d}</span></div>`).join('') +
+    ts.map(t => `<div class="l ${t.id === myId ? 'me' : ''}"><span><span style="color:${esc(t.c)};-webkit-text-stroke:1px #1a1008">■</span> ${esc(t.name)}${t.isBot ? '' : ' ★'}${t.alive && POWERS[t.pw] ? ' ' + POWERS[t.pw].ic : ''}</span><span>${t.k} / ${t.d}</span></div>`).join('') +
     `<div class="l hd" style="margin-top:4px"><span>Objectif</span><span>${WIN}</span></div>`;
   if (mode === 'client') $('ping').textContent = 'Ping : ' + ping + ' ms';
   feed.forEach(f => f.t -= .25);
@@ -1187,6 +1397,7 @@ function frame() {
   if (mode === 'client') {
     for (const b of S.bullets) { b.x += b.vx * dt; b.y += b.vy * dt; }
     const me = S.tanks[myId];
+    if (me && me.pw) me.pt = Math.max(0, me.pt - dt);
     const inp = readInput();
     sendT -= dt;
     if (sendT <= 0 && hostConn && hostConn.open) { sendT = 1/30; seq++; hostConn.send({ t: 'in', i: inp, s: seq }); }
@@ -1230,7 +1441,7 @@ function startGame() {
   $('menu').style.display = 'none'; $('hud').style.display = 'block';
   if (mode !== 'client') { $('addBot').style.display = ''; $('remBot').style.display = ''; }
   else $('ping').style.display = '';
-  $('hint').textContent = 'ZQSD / flèches : rouler · Espace : tirer · + / − : zoom' + (mode === 'solo' ? '' : ' · Entrée : chat') + ' · M : son · Échap : quitter';
+  $('hint').textContent = 'ZQSD / flèches : rouler · Espace : tirer · Roule sur les badges pour un pouvoir' + (mode === 'solo' ? '' : ' · Entrée : chat') + ' · M : son · Échap : quitter';
   addFeed(mode === 'solo' ? 'Bonne chance !' : mode === 'host' ? 'Partage le code ou le lien à tes amis' : 'Connecté à la partie !');
   showPop("C'EST PARTI !", 'Espace pour tirer');
 }
