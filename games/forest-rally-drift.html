@@ -13,6 +13,8 @@
   #speed{font-size:72px;line-height:1}
   #speedUnit{font-size:20px;opacity:.85}
   #gear{font-size:26px;color:#ffcf3a}
+  #boostBar{width:180px;height:9px;margin:6px 0 0 auto;background:rgba(255,255,255,.18);border-radius:5px;overflow:hidden;border:1px solid rgba(90,209,255,.5)}
+  #boostFill{height:100%;width:0;background:linear-gradient(90deg,#1a8fff,#5ad1ff,#fff);box-shadow:0 0 10px #5ad1ff}
   #lapBox{left:24px;top:20px;font-size:20px;line-height:1.5;background:rgba(0,0,0,.35);padding:10px 16px;border-left:5px solid #ffcf3a;border-radius:4px}
   #lapBox b{color:#ffcf3a}
   #trackName{font-size:15px;opacity:.85;color:#9fe3ff}
@@ -63,7 +65,7 @@
 <body>
 <div id="menu">
   <h1>FOREST RALLY DRIFT</h1>
-  <h2>Choisis ton circuit : drifte, saute les tremplins et bats ton record !</h2>
+  <h2>Choisis ton circuit : drifte, fonce sur les boosts, saute les tremplins et bats ton record !</h2>
   <div id="opts">
     <div class="row" id="qRow"><span>Qualité</span></div>
     <div class="row" id="nRow"><span>Ambiance</span></div>
@@ -83,6 +85,7 @@
   <div id="loadSub"></div>
   <div id="controls">
     <b>Z/W ↑</b> accélérer · <b>S ↓</b> freiner · <b>Q/A D ← →</b> tourner · <b>ESPACE</b> frein à main (drift)<br>
+    Roule sur les <b>flèches bleues</b> pour un <b>BOOST</b> · attention aux arbres, piquets et barrières !<br>
     <b>C</b> caméra · <b>R</b> replacer · <b>M</b> son · <b>F</b> FPS · <b>Échap</b> retour au menu
   </div>
 </div>
@@ -91,11 +94,11 @@
 <div id="scoreBox" class="hud">SCORE<div id="score">0</div></div>
 <div id="drift" class="hud"><span id="driftPts">0</span><small id="driftMult">DRIFT ×1</small></div>
 <div id="msg" class="hud"></div>
-<div id="speedBox" class="hud"><div id="gear">1</div><div id="speed">0</div><div id="speedUnit">KM/H</div></div>
+<div id="speedBox" class="hud"><div id="gear">1</div><div id="speed">0</div><div id="speedUnit">KM/H</div><div id="boostBar"><div id="boostFill"></div></div></div>
 <canvas id="minimap" width="190" height="190"></canvas>
 <div id="fps" class="hud"></div>
 <div id="netBox" class="hud"></div>
-<div id="help" class="hud">ESPACE = frein à main · C = caméra · R = reset · M = son · F = FPS · Échap = menu</div>
+<div id="help" class="hud">Flèches bleues = BOOST · ESPACE = frein à main · C = caméra · R = reset · M = son · F = FPS · Échap = menu</div>
 
 <script type="module">
 import * as THREE from 'three';
@@ -127,7 +130,7 @@ function addWind(mat, amount, baseY) {
     sh.uniforms.uTime = windU;
     sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       #ifdef USE_INSTANCING
- vec3 ip = instanceMatrix[3].xyz;
+        vec3 ip = instanceMatrix[3].xyz;
       #else
         vec3 ip = vec3(0.0);
       #endif
@@ -195,9 +198,6 @@ const TRACKS = [
   }
 ];
 
-// =====================================================================
-//  RENDERER / POST-PROCESSING
-// =====================================================================
 // =====================================================================
 //  QUALITÉ / NUIT / ASSETS EN LIGNE (Poly Haven, CC0)
 // =====================================================================
@@ -309,8 +309,8 @@ const gradePass = new ShaderPass({
       float ca = uSpeed * 0.003 + 0.0006;
       vec3 col = vec3(0.0); float tot = 0.0;
       for (int i = 0; i < 8; i++) {
- float k = float(i) / 7.0; float w = 1.0 - k * 0.5; vec2 off = c * blur * k;
- col.r += texture2D(tDiffuse, vUv - off + c * ca).r * w;
+        float k = float(i) / 7.0; float w = 1.0 - k * 0.5; vec2 off = c * blur * k;
+        col.r += texture2D(tDiffuse, vUv - off + c * ca).r * w;
         col.g += texture2D(tDiffuse, vUv - off).g * w;
         col.b += texture2D(tDiffuse, vUv - off - c * ca).b * w;
         tot += w;
@@ -399,6 +399,18 @@ const bannerTex = (text, bg, fg) => makeTex(512, 128, (ctx, w, h) => {
   ctx.fillStyle = fg; ctx.fillRect(0, 0, w, 10); ctx.fillRect(0, h - 10, w, 10);
   ctx.font = 'italic 900 62px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, w / 2, h / 2 + 4);
 });
+// pad de boost : chevrons lumineux qui défilent vers l'avant
+const boostTex = makeTex(128, 128, (ctx, w, h) => {
+  ctx.fillStyle = 'rgba(5,30,60,0.6)'; ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = '#5ad1ff'; ctx.fillRect(0, 0, 10, h); ctx.fillRect(w - 10, 0, 10, h);
+  ctx.lineJoin = 'miter'; ctx.lineCap = 'butt';
+  for (const y of [40, 104]) {
+    ctx.strokeStyle = '#1a8fff'; ctx.lineWidth = 22;
+    ctx.beginPath(); ctx.moveTo(22, y + 18); ctx.lineTo(64, y - 22); ctx.lineTo(106, y + 18); ctx.stroke();
+    ctx.strokeStyle = '#bff0ff'; ctx.lineWidth = 9;
+    ctx.beginPath(); ctx.moveTo(22, y + 18); ctx.lineTo(64, y - 22); ctx.lineTo(106, y + 18); ctx.stroke();
+  }
+});
 
 // =====================================================================
 //  WORLD STATE
@@ -407,7 +419,7 @@ let T = null;
 const ROAD_W = 16, NS = 1400, WATER_Y = -2.2, G = 22;
 let pts, tans, avgSp = 1;
 const trackGrid = new Map(), TG = 16;
-const jumps = [], zones = [], clearPts = [], spectators = [];
+const jumps = [], zones = [], clearPts = [], spectators = [], pads = [];
 const CELL = 10, obsGrid = new Map();
 let sun, sky, water, weather, specMeshes = [];
 const SUN_OFF = new THREE.Vector3();
@@ -465,10 +477,11 @@ function turnAt(i, k) {
 }
 const inZone = i => zones.some(z => ((i - z.a + NS) % NS) <= ((z.b - z.a + NS) % NS));
 const isClear = (x, z) => { for (const c of clearPts) { const dx = c.x - x, dz = c.z - z; if (dx * dx + dz * dz < c.r * c.r) return false; } return true; };
-function addObstacle(x, z, r, h) {
+// soft = petit objet (piquet, barrière, poteau) : on glisse dessus sans "crash"
+function addObstacle(x, z, r, h, soft = false) {
   const k = gkey(Math.floor(x / CELL), Math.floor(z / CELL));
   if (!obsGrid.has(k)) obsGrid.set(k, []);
-  obsGrid.get(k).push({ x, z, r, y: terrainH(x, z), h });
+  obsGrid.get(k).push({ x, z, r, y: terrainH(x, z), h, soft });
 }
 const side = (i, s, off) => { const p = pts[i], t = tans[i]; return [p.x - t.z * s * off, p.z + t.x * s * off]; };
 
@@ -506,27 +519,27 @@ function buildAtmosphere() {
         vec3 col = mix(fogCol, zen, pow(h, 0.5));
         float s = max(dot(d, sunDir), 0.0);
         float day = 1.0 - night;
- col += vec3(1.0, 0.7, 0.4) * pow(s, 6.0) * 0.45 * day;
+        col += vec3(1.0, 0.7, 0.4) * pow(s, 6.0) * 0.45 * day;
         col += vec3(1.0, 0.92, 0.75) * pow(s, 1200.0) * 12.0 * day;
- if (night > 0.5) {
-   // étoiles scintillantes + voie lactée + lune
+        if (night > 0.5) {
+          // étoiles scintillantes + voie lactée + lune
           vec3 sp = d * 420.0; vec3 id = floor(sp);
-   float hs = hash(id.xy + vec2(id.z * 13.17, id.z * 7.31));
-   float st = step(0.9965, hs) * (1.0 - smoothstep(0.0, 0.42, length(fract(sp) - 0.5)));
+          float hs = hash(id.xy + vec2(id.z * 13.17, id.z * 7.31));
+          float st = step(0.9965, hs) * (1.0 - smoothstep(0.0, 0.42, length(fract(sp) - 0.5)));
           st *= 0.6 + 0.4 * sin(time * 3.0 + hs * 400.0);
-   float mw = exp(-pow(dot(d, normalize(vec3(0.3, 0.5, -0.8))) * 3.2, 2.0)) * fbm(d.xz * 6.0 + d.y * 3.0);
+          float mw = exp(-pow(dot(d, normalize(vec3(0.3, 0.5, -0.8))) * 3.2, 2.0)) * fbm(d.xz * 6.0 + d.y * 3.0);
           col += (vec3(st * 2.2) + vec3(0.12, 0.13, 0.2) * mw * 0.7) * smoothstep(0.02, 0.25, d.y);
-   col += vec3(0.85, 0.9, 1.0) * smoothstep(0.99955, 0.99975, s) * 3.0;
-   col += vec3(0.4, 0.5, 0.8) * pow(s, 80.0) * 0.35;
+          col += vec3(0.85, 0.9, 1.0) * smoothstep(0.99955, 0.99975, s) * 3.0;
+          col += vec3(0.4, 0.5, 0.8) * pow(s, 80.0) * 0.35;
         }
         if (d.y > 0.0) {
-   vec2 uv = d.xz / (d.y + 0.12) * 1.3 + vec2(time * 0.012, time * 0.004);
-   float c = smoothstep(0.48, 0.82, fbm(uv));
-   vec3 cc = mix(vec3(0.85), vec3(1.2, 0.95, 0.75), pow(s, 3.0));
+          vec2 uv = d.xz / (d.y + 0.12) * 1.3 + vec2(time * 0.012, time * 0.004);
+          float c = smoothstep(0.48, 0.82, fbm(uv));
+          vec3 cc = mix(vec3(0.85), vec3(1.2, 0.95, 0.75), pow(s, 3.0));
           cc *= (0.75 + 0.35 * fbm(uv * 2.0 + 3.0)) * mix(1.0, 0.07, night);
-   col = mix(col, cc, c * smoothstep(0.0, 0.2, d.y) * 0.9);
+          col = mix(col, cc, c * smoothstep(0.0, 0.2, d.y) * 0.9);
         }
- col = mix(fogCol, col, smoothstep(-0.02, 0.1, d.y));
+        col = mix(fogCol, col, smoothstep(-0.02, 0.1, d.y));
         gl_FragColor = vec4(col, 1.0);
       }`
   }));
@@ -579,6 +592,19 @@ function buildTrack() {
     zones.push({ a: (bi - 30 + NS) % NS, b: (bi + Math.round((J.L + 50) / avgSp)) % NS });
   }
   zones.push({ a: NS - 25, b: 25 });
+
+  // pads de boost : un avant chaque tremplin (pour voler plus loin) + répartis tout au long du circuit
+  const nearJump = i => jumps.some(J => { const d = (i - J.i + NS) % NS; return d < Math.round((J.L + 12) / avgSp) || d > NS - 12; });
+  const cand = [];
+  for (const J of jumps) cand.push([(J.i - Math.round(45 / avgSp) + NS) % NS, 0]);
+  const NB = 9, lat = [-3.2, 3.2, 0];
+  for (let k = 0; k < NB; k++) cand.push([Math.floor((k + 0.5) / NB * NS), lat[k % 3]]);
+  for (const [i, o] of cand) {
+    if (i < 30 || i > NS - 20 || nearJump(i)) continue;
+    if (pads.some(P => { const d = Math.abs(P.i - i); return Math.min(d, NS - d) < 40; })) continue;
+    const t = tans[i], n = new THREE.Vector3(-t.z, 0, t.x);
+    pads.push({ i, p: new THREE.Vector3(pts[i].x + n.x * o, 0, pts[i].z + n.z * o), t: t.clone(), n, hl: 3.5, hw: 2.6, cool: 0 });
+  }
 }
 
 function buildGround() {
@@ -636,7 +662,7 @@ function antiTile(mat) {
         vec2 uvA = vMapUv;
         vec2 uvB = vMapUv * 0.217 + vec2(0.37, 0.71);
         float nb = sin(vMapUv.x * 0.31 + sin(vMapUv.y * 0.23) * 2.0) * cos(vMapUv.y * 0.27 + sin(vMapUv.x * 0.19) * 2.0);
- float blendK = smoothstep(-0.5, 0.5, nb);
+        float blendK = smoothstep(-0.5, 0.5, nb);
         vec4 sampledDiffuseColor = mix(texture2D(map, uvA), texture2D(map, uvB), blendK * 0.75);
         diffuseColor *= sampledDiffuseColor;
       #endif`);
@@ -689,7 +715,7 @@ function buildRoad() {
     const mask = makeTex(256, 4, (ctx, w, h) => {
       for (let x = 0; x < w; x++) {
         const u = x / (w - 1);
- const rut = Math.exp(-Math.pow((u - 0.28) / 0.05, 2)) + Math.exp(-Math.pow((u - 0.72) / 0.05, 2));
+        const rut = Math.exp(-Math.pow((u - 0.28) / 0.05, 2)) + Math.exp(-Math.pow((u - 0.72) / 0.05, 2));
         const edge = Math.min(1, Math.min(u, 1 - u) / 0.13);
         ctx.fillStyle = `rgb(${Math.round(255 * (1 - 0.32 * rut))},${Math.round(255 * edge)},0)`;
         ctx.fillRect(x, 0, 1, h);
@@ -700,9 +726,9 @@ function buildRoad() {
       sh.uniforms.uMask = { value: mask };
       sh.vertexShader = 'varying vec2 vRUv; varying vec2 vRW;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n vRUv = uv; vRW = position.xz;');
       sh.fragmentShader = 'uniform sampler2D uMask; varying vec2 vRUv; varying vec2 vRW;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
- vec4 mk = texture2D(uMask, vec2(vRUv.x, 0.5));
- float en = sin(vRW.x * 0.9 + sin(vRW.y * 0.7) * 2.0) * cos(vRW.y * 1.1 + sin(vRW.x * 0.5)) * 0.5 + sin(vRW.x * 3.1 + vRW.y * 2.7) * 0.2;
- if (mk.g + en * 0.45 < 0.42) discard;
+        vec4 mk = texture2D(uMask, vec2(vRUv.x, 0.5));
+        float en = sin(vRW.x * 0.9 + sin(vRW.y * 0.7) * 2.0) * cos(vRW.y * 1.1 + sin(vRW.x * 0.5)) * 0.5 + sin(vRW.x * 3.1 + vRW.y * 2.7) * 0.2;
+        if (mk.g + en * 0.45 < 0.42) discard;
         diffuseColor.rgb *= mk.r;`);
     };
   } else rMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, side: THREE.DoubleSide });
@@ -727,7 +753,7 @@ function buildRoad() {
   line.rotation.set(-Math.PI / 2, 0, yaw + Math.PI / 2);
   line.position.set(p.x, terrainH(p.x, p.z) + 0.16, p.z); scene.add(line);
 
-  // piquets de bord de route
+  // piquets de bord de route (avec collision légère)
   const count = Math.floor(NS / 22) * 2;
   const posts = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.12, 0.12, 1.2, 6).translate(0, 0.6, 0), new THREE.MeshStandardMaterial({ color: 0xffffff }), count);
   const tops = new THREE.InstancedMesh(new THREE.BoxGeometry(0.26, 0.3, 0.26).translate(0, 1.1, 0), new THREE.MeshStandardMaterial({ color: 0xe0301a, emissive: 0x400000 }), count);
@@ -735,6 +761,7 @@ function buildRoad() {
   for (let i = 0; i < NS && n < count; i += 22) for (const s of [-1, 1]) {
     const [x, z] = side(i, s, ROAD_W / 2 + 0.8);
     _m.makeTranslation(x, terrainH(x, z), z); posts.setMatrixAt(n, _m); tops.setMatrixAt(n, _m); n++;
+    addObstacle(x, z, 0.15, 1.2, true);
   }
   posts.count = tops.count = n; posts.castShadow = true;
   scene.add(posts, tops);
@@ -776,12 +803,44 @@ function buildJumps() {
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.2, 6), poleMat); pole.position.set(x, y + 1.1, z); scene.add(pole);
       const board = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.65), signMat); board.position.set(x, y + 2.6, z); board.rotation.y = yawBack; board.castShadow = true; scene.add(board);
       clearPts.push({ x, z, r: 3 });
+      addObstacle(x, z, 0.2, 3.4, true);
       // drapeaux au bord du tremplin
       const [fx, fy, fz] = P(J.L, s * (hw + 0.7), true);
       const fp = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 4, 6), poleMat); fp.position.set(fx, fy + 0.5, fz); scene.add(fp);
       const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.7), flagMat); flag.position.set(fx, fy + 2.1, fz); flag.rotation.y = Math.atan2(J.n.x, J.n.z); flag.translateX(0.6); scene.add(flag);
+      addObstacle(fx, fz, 0.15, 4, true);
     }
   }
+}
+
+// =====================================================================
+//  BUILD : pads de boost (flèches lumineuses posées sur la piste)
+// =====================================================================
+function buildBoosts() {
+  if (!pads.length) return;
+  const pos = [], uv = [], idx = [];
+  const SL = 6, SW = 2;
+  for (const P of pads) {
+    const base = pos.length / 3;
+    for (let a = 0; a <= SL; a++) for (let b = 0; b <= SW; b++) {
+      const s = -P.hl + a / SL * 2 * P.hl, l = -P.hw + b / SW * 2 * P.hw;
+      const x = P.p.x + P.t.x * s + P.n.x * l, z = P.p.z + P.t.z * s + P.n.z * l;
+      pos.push(x, terrainH(x, z) + 0.19, z);
+      uv.push(b / SW, (s + P.hl) / 2.6);
+    }
+    for (let a = 0; a < SL; a++) for (let b = 0; b < SW; b++) {
+      const k = base + a * (SW + 1) + b;
+      idx.push(k, k + 1, k + SW + 1, k + 1, k + SW + 2, k + SW + 1);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  const mat = new THREE.MeshBasicMaterial({ map: boostTex, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6 });
+  mat.color.setRGB(1.5, 1.5, 1.5);
+  const m = new THREE.Mesh(g, mat); m.renderOrder = 1;
+  scene.add(m);
 }
 
 // =====================================================================
@@ -793,17 +852,25 @@ function buildCrowds() {
     for (const s of [-1, 1]) {
       let last = null;
       for (let i = i0; i <= i1; i++) {
- const k = (i + NS) % NS;
- if (i % 2 === 0) {
-   const [x, z] = side(k, s, ROAD_W / 2 + 4.5);
-   if (trackDist(x, z) > ROAD_W / 2 + 3) { const pt = { x, z, y: terrainH(x, z) }; fencePts.push([last, pt]); last = pt; } else last = null;
+        const k = (i + NS) % NS;
+        if (i % 2 === 0) {
+          const [x, z] = side(k, s, ROAD_W / 2 + 4.5);
+          if (trackDist(x, z) > ROAD_W / 2 + 3) {
+            const pt = { x, z, y: terrainH(x, z) };
+            fencePts.push([last, pt]);
+            // barrière solide : piquet + point intermédiaire (on ne traverse plus la rubalise)
+            addObstacle(x, z, 0.15, 1.1, true);
+            if (last) addObstacle((last.x + x) / 2, (last.z + z) / 2, 0.6, 1.1, true);
+            last = pt;
+          } else last = null;
         }
         if (R() < 0.8) {
           const [x, z] = side(k, s, ROAD_W / 2 + rnd(6.5, 11));
-   if (trackDist(x, z) < ROAD_W / 2 + 5.5 || (T.lake && terrainH(x, z) < WATER_Y + 0.5)) continue;
-   const t = tans[k];
+          if (trackDist(x, z) < ROAD_W / 2 + 5.5 || (T.lake && terrainH(x, z) < WATER_Y + 0.5)) continue;
+          const t = tans[k];
           spectators.push({ x, z, y: terrainH(x, z), yaw: Math.atan2(t.z * s, -t.x * s), ph: rnd(0, 6.28) });
           clearPts.push({ x, z, r: 3 });
+          addObstacle(x, z, 0.45, 2, true);
         }
       }
     }
@@ -930,6 +997,8 @@ function buildDecor() {
       const pl = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 2.4, 6), poleMat);
       pl.position.set(x + Math.cos(yaw) * o, y + 1.2, z - Math.sin(yaw) * o); scene.add(pl);
     }
+    // collision sur toute la largeur de la banderole
+    for (const o of [-2.9, -1.45, 0, 1.45, 2.9]) addObstacle(x + Math.cos(yaw) * o, z - Math.sin(yaw) * o, 0.7, 2.4, true);
     clearPts.push({ x, z, r: 5 });
     banners++;
   }
@@ -948,6 +1017,7 @@ function buildDecor() {
     _m.compose(_p.set(x, terrainH(x, z), z), _q, _s.set(sc * rnd(1, 1.6), sc, sc * rnd(1, 1.5)));
     rocks.setMatrixAt(n++, _m);
     if (sc > 1) addObstacle(x, z, sc * 1.1, sc);
+    else if (sc > 0.6) addObstacle(x, z, sc, sc, true);
   }
   rocks.count = n; rocks.castShadow = rocks.receiveShadow = true; scene.add(rocks);
 
@@ -1081,18 +1151,18 @@ function buildWater() {
       void main(){
         vec2 p = vW.xz;
         vec2 g = wave(p, normalize(vec2(1.0, 0.3)), 0.35, 1.6, 0.08) + wave(p, normalize(vec2(-0.4, 1.0)), 0.6, 2.1, 0.05)
- + wave(p, normalize(vec2(0.7, -0.8)), 1.3, 3.0, 0.025) + wave(p, normalize(vec2(-1.0, -0.2)), 2.7, 4.2, 0.012);
+               + wave(p, normalize(vec2(0.7, -0.8)), 1.3, 3.0, 0.025) + wave(p, normalize(vec2(-1.0, -0.2)), 2.7, 4.2, 0.012);
         g *= 1.0 - ice * 0.92;
- vec3 n = normalize(vec3(-g.x, 1.0, -g.y));
+        vec3 n = normalize(vec3(-g.x, 1.0, -g.y));
         vec3 v = normalize(cameraPosition - vW);
         float fres = 0.04 + 0.96 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
- vec3 r = reflect(-v, n);
+        vec3 r = reflect(-v, n);
         vec3 skyC = mix(fogCol, zen, clamp(r.y * 1.5, 0.0, 1.0));
         vec3 deep = mix(vec3(0.01, 0.05, 0.06), vec3(0.5, 0.64, 0.78), ice);
         vec3 col = mix(deep, skyC, clamp(fres + ice * 0.25, 0.0, 1.0));
- col += vec3(1.0, 0.9, 0.7) * pow(max(dot(r, sunDir), 0.0), mix(300.0, 40.0, ice)) * mix(5.0, 1.0, ice) * sunK;
- col = mix(col, fogCol, smoothstep(fogNear, fogFar, length(cameraPosition - vW)));
- gl_FragColor = vec4(col, mix(0.9, 0.97, ice));
+        col += vec3(1.0, 0.9, 0.7) * pow(max(dot(r, sunDir), 0.0), mix(300.0, 40.0, ice)) * mix(5.0, 1.0, ice) * sunK;
+        col = mix(col, fogCol, smoothstep(fogNear, fogFar, length(cameraPosition - vW)));
+        gl_FragColor = vec4(col, mix(0.9, 0.97, ice));
       }`
   }));
   water.position.y = WATER_Y;
@@ -1144,6 +1214,7 @@ function updateWeather(dt, t) {
 //  VOITURE
 // =====================================================================
 const car = new THREE.Group(), body = new THREE.Group(), wheels = [];
+let flame = null;
 function buildCar() {
   car.add(body);
   const hex = c => '#' + new THREE.Color(c).getHexString();
@@ -1273,6 +1344,11 @@ function buildCar() {
     const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; body.add(m);
   }
 
+  // flamme de boost à l'échappement (cachée hors boost)
+  const flameMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.4, 2.0, 3.0), transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
+  flame = new THREE.Mesh(new THREE.ConeGeometry(0.1, 1, 10).rotateX(-PI / 2).translate(0, 0, -0.5), flameMat);
+  flame.position.set(0.55, 0.45, -2.29); flame.visible = false; body.add(flame);
+
   // numéro sur les portières
   const numTex = makeTex(128, 128, (ctx) => {
     ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(64, 64, 60, 0, 7); ctx.fill();
@@ -1336,10 +1412,10 @@ function buildCar() {
       const beamMat = new THREE.ShaderMaterial({
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
         vertexShader: `varying vec2 vUv; varying vec3 vN, vV; void main(){ vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vV = -mv.xyz; gl_Position = projectionMatrix * mv; }`,
- fragmentShader: `varying vec2 vUv; varying vec3 vN, vV; void main(){
-   float f = abs(dot(normalize(vN), normalize(vV)));
-   float a = pow(f, 2.0) * pow(1.0 - vUv.y, 1.6) * 0.11;
-   gl_FragColor = vec4(vec3(1.0, 0.95, 0.85) * a, 1.0); }`
+        fragmentShader: `varying vec2 vUv; varying vec3 vN, vV; void main(){
+          float f = abs(dot(normalize(vN), normalize(vV)));
+          float a = pow(f, 2.0) * pow(1.0 - vUv.y, 1.6) * 0.11;
+          gl_FragColor = vec4(vec3(1.0, 0.95, 0.85) * a, 1.0); }`
       });
       const bg = new THREE.CylinderGeometry(4.2, 0.12, 28, 24, 1, true).translate(0, 14, 0).rotateX(Math.PI / 2);
       for (const x of [-0.6, 0.6]) { const b = new THREE.Mesh(bg, beamMat); b.position.set(x, 0.77, 2.22); b.rotation.x = 0.05; b.frustumCulled = false; car.add(b); }
@@ -1478,8 +1554,16 @@ function thud(force) {
   if (!audio) return;
   const t = audio.ctx.currentTime, o = audio.ctx.createOscillator(), g = audio.ctx.createGain();
   o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.25);
-  g.gain.setValueAtTime(muted ? 0.0001 : Math.min(0.6, force / 25), t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+  g.gain.setValueAtTime(muted ? 0.0001 : Math.max(0.0001, Math.min(0.6, force / 25)), t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
   o.connect(g); g.connect(audio.master); o.start(t); o.stop(t + 0.3);
+}
+// "whoosh" quand on prend un boost
+function boostSfx() {
+  if (!audio || muted) return;
+  const t = audio.ctx.currentTime, o = audio.ctx.createOscillator(), g = audio.ctx.createGain();
+  o.type = 'sawtooth'; o.frequency.setValueAtTime(180, t); o.frequency.exponentialRampToValueAtTime(900, t + 0.35);
+  g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+  o.connect(g); g.connect(audio.master); o.start(t); o.stop(t + 0.5);
 }
 
 // =====================================================================
@@ -1505,17 +1589,18 @@ const kLeft = () => keys.KeyA || keys.ArrowLeft, kRight = () => keys.KeyD || key
 // =====================================================================
 //  ÉTAT DE JEU
 // =====================================================================
-const S = { x: 0, z: 0, y: 0, h: 0, vx: 0, vz: 0, vy: 0, av: 0, steer: 0, idx: 0, dist: 0, vF: 0, vR: 0, thr: 0, brk: 0, hb: false, off: false, air: false, airTime: 0, pitch: 0, roll: 0 };
+const S = { x: 0, z: 0, y: 0, h: 0, vx: 0, vz: 0, vy: 0, av: 0, steer: 0, idx: 0, dist: 0, vF: 0, vR: 0, thr: 0, brk: 0, hb: false, off: false, air: false, airTime: 0, pitch: 0, roll: 0, boost: 0 };
 let state = 'menu', countdown = 0, camMode = 0, lap = 1, lapTime = 0, best = 0, nextCp = 1;
 const CPS = [0, Math.floor(NS * 0.25), Math.floor(NS * 0.5), Math.floor(NS * 0.75)];
 let score = 0, driftPts = 0, driftTime = 0, driftCool = 0, shake = 0, camYaw = 0, wrongTimer = 0, stuckTimer = 0, msgTimer = 0;
+const BOOST_T = 1.8; // durée d'un boost (s)
 
 function resetCar(full) {
   const [i] = full ? [0] : nearestGlobal(S.x, S.z);
   const p = pts[i], t = tans[i];
   S.x = p.x - (full ? t.x * 8 : 0); S.z = p.z - (full ? t.z * 8 : 0);
   S.h = Math.atan2(t.x, t.z);
-  S.vx = S.vz = S.vy = S.av = S.steer = 0; S.air = false; S.airTime = 0;
+  S.vx = S.vz = S.vy = S.av = S.steer = 0; S.air = false; S.airTime = 0; S.boost = 0;
   S.idx = full ? NS - 5 : i;
   S.y = groundAt(S.x, S.z);
   lastSkid[0] = lastSkid[1] = null;
@@ -1525,11 +1610,12 @@ function resetCar(full) {
 function showMsg(text, dur = 1.5, color = '#fff') { const m = $('msg'); m.textContent = text; m.style.color = color; m.style.opacity = 1; msgTimer = dur; }
 
 // =====================================================================
-//  PHYSIQUE (arcade drift + sauts)
+//  PHYSIQUE (arcade drift + sauts + boosts + collisions)
 // =====================================================================
-const CAR_R = 1.5;
+const CAR_R = 1.05, CAR_OFF = 1.2; // la voiture = 2 cercles (avant / arrière) de rayon CAR_R
 function physics(dt) {
   const racing = state === 'race';
+  S.boost = Math.max(0, S.boost - dt);
   const fx = Math.sin(S.h), fz = Math.cos(S.h), rx = -Math.cos(S.h), rz = Math.sin(S.h);
   let vF = S.vx * fx + S.vz * fz, vR = S.vx * rx + S.vz * rz;
   const thr = racing && kUp() ? 1 : 0, brk = racing && kDown() ? 1 : 0, hb = racing && !!keys.Space;
@@ -1540,9 +1626,10 @@ function physics(dt) {
 
   if (!air) {
     if (thr) { const top = off ? 38 : 46, k = Math.max(0, 1 - 0.85 * Math.max(vF, 0) / top); vF += (vF < -0.5 ? 30 : 17 * k) * dt; }
+    if (S.boost > 0) { const topB = off ? 52 : 64; if (vF < topB) vF += (vF < 0 ? 12 : 30) * dt; }
     if (brk) { if (vF > 0.5) vF -= 32 * dt; else vF = Math.max(vF - 12 * dt, -14); }
     if (hb) vF -= Math.sign(vF) * Math.min(Math.abs(vF), 7 * dt);
-    if (!thr && !brk) vF -= Math.sign(vF) * Math.min(Math.abs(vF), (off ? 4 : 2.2) * dt);
+    if (!thr && !brk && S.boost <= 0) vF -= Math.sign(vF) * Math.min(Math.abs(vF), (off ? 4 : 2.2) * dt);
     vF -= vF * Math.abs(vF) * (off ? 0.006 : 0.003) * dt;
   } else vF -= vF * Math.abs(vF) * 0.002 * dt;
 
@@ -1570,26 +1657,55 @@ function physics(dt) {
   S.x += S.vx * dt; S.z += S.vz * dt;
   Object.assign(S, { vF, vR, thr, hb, off, brk });
 
-  // collisions (arbres, cabanes, bottes, bûches...)
-  const cx = Math.floor(S.x / CELL), cz = Math.floor(S.z / CELL);
-  for (let ix = cx - 1; ix <= cx + 1; ix++) for (let iz = cz - 1; iz <= cz + 1; iz++) {
-    const list = obsGrid.get(gkey(ix, iz)); if (!list) continue;
-    for (const o of list) {
-      if (S.y > o.y + o.h) continue;
-      const dx = S.x - o.x, dz = S.z - o.z, d = Math.hypot(dx, dz), minD = CAR_R + o.r;
-      if (d < minD && d > 0.001) {
-        const nx = dx / d, nz = dz / d;
-        S.x += nx * (minD - d); S.z += nz * (minD - d);
+  // collisions (arbres, cabanes, bottes, bûches, piquets, barrières, banderoles, spectateurs...)
+  const hx = Math.sin(S.h), hz = Math.cos(S.h);
+  for (const co of [CAR_OFF, -CAR_OFF]) {
+    const px = S.x + hx * co, pz = S.z + hz * co;
+    const cx = Math.floor(px / CELL), cz = Math.floor(pz / CELL);
+    for (let ix = cx - 1; ix <= cx + 1; ix++) for (let iz = cz - 1; iz <= cz + 1; iz++) {
+      const list = obsGrid.get(gkey(ix, iz)); if (!list) continue;
+      for (const o of list) {
+        if (S.y > o.y + o.h) continue;
+        const dx = px - o.x, dz = pz - o.z, d = Math.hypot(dx, dz), minD = CAR_R + o.r;
+        if (d >= minD || d <= 0.001) continue;
+        const nx = dx / d, nz = dz / d, push = minD - d;
+        S.x += nx * push; S.z += nz * push;
         const vn = S.vx * nx + S.vz * nz;
-        if (vn < 0) {
-   S.vx -= 1.5 * vn * nx; S.vz -= 1.5 * vn * nz;
+        if (vn >= 0) continue;
+        if (o.soft) {
+          // petit objet : on rebondit un peu et on frotte, sans perdre le drift
+          S.vx -= 1.1 * vn * nx; S.vz -= 1.1 * vn * nz;
+          S.vx *= 0.93; S.vz *= 0.93;
+          if (-vn > 6) { shake = Math.max(shake, Math.min(0.35, -vn / 40)); thud(-vn * 0.5); }
+        } else {
+          // gros obstacle : vrai choc, la voiture pivote selon le point d'impact (avant / arrière)
+          S.vx -= 1.5 * vn * nx; S.vz -= 1.5 * vn * nz;
           S.vx *= 0.7; S.vz *= 0.7;
-          S.av += (Math.random() - 0.5) * Math.min(-vn, 15) * 0.25;
-          if (-vn > 9) crash(-vn);
+          const hit = Math.min(-vn, 15);
+          S.av += (Math.random() - 0.5) * hit * 0.15 + Math.sign(co) * (hx * nz - hz * nx) * hit * 0.12;
+          if (-vn > 9) crash(-vn, o.x + nx * o.r, o.z + nz * o.r);
         }
       }
     }
   }
+
+  // collision avec la voiture de l'adversaire (en ligne)
+  const gh = NET.ghost;
+  if (gh && gh.visible && NET.conn && Math.abs(gh.position.y - S.y) < 2) {
+    const dx = S.x - gh.position.x, dz = S.z - gh.position.z, d = Math.hypot(dx, dz), minD = 2.6;
+    if (d < minD && d > 0.001) {
+      const nx = dx / d, nz = dz / d;
+      S.x += nx * (minD - d) * 0.5; S.z += nz * (minD - d) * 0.5; // chacun recule de la moitié
+      const ovx = NET.snap ? NET.snap.vx : 0, ovz = NET.snap ? NET.snap.vz : 0;
+      const vn = (S.vx - ovx) * nx + (S.vz - ovz) * nz;
+      if (vn < 0) {
+        S.vx -= 0.8 * vn * nx; S.vz -= 0.8 * vn * nz;
+        S.av += (Math.random() - 0.5) * Math.min(-vn, 12) * 0.15;
+        if (-vn > 5) { shake = Math.max(shake, Math.min(0.6, -vn / 25)); thud(-vn); }
+      }
+    }
+  }
+
   const Rw = Math.hypot(S.x, S.z);
   if (Rw > 600) { S.x *= 600 / Rw; S.z *= 600 / Rw; S.vx *= 0.5; S.vz *= 0.5; }
 
@@ -1622,20 +1738,34 @@ function land(g) {
   }
   S.airTime = 0;
 }
-function crash(force) {
+function crash(force, x, z) {
   shake = Math.min(1, force / 20);
+  if (x !== undefined) for (let k = 0; k < 10; k++) emitDust(x, groundAt(x, z), z, 1, T.dust);
   if (driftPts > 0) showMsg('CRASH ! Drift perdu', 1.2, '#ff4a2a');
   driftPts = 0; driftTime = 0;
   thud(force);
 }
 
 // =====================================================================
-//  LOGIQUE : score, tours
+//  LOGIQUE : score, tours, boosts
 // =====================================================================
 function gameLogic(dt) {
   const speed = Math.hypot(S.vx, S.vz);
   const slip = Math.atan2(Math.abs(S.vR), Math.abs(S.vF));
   const drifting = state === 'race' && !S.air && speed > 7 && slip > 0.14 && S.vF > 0;
+
+  // pads de boost
+  for (const P of pads) {
+    if (P.cool > 0) P.cool -= dt;
+    if (state !== 'race' || S.air || P.cool > 0) continue;
+    const dx = S.x - P.p.x, dz = S.z - P.p.z;
+    if (Math.abs(dx * P.t.x + dz * P.t.z) < P.hl + 0.5 && Math.abs(dx * P.n.x + dz * P.n.z) < P.hw + 0.6) {
+      P.cool = 2; S.boost = BOOST_T; boostSfx(); shake = Math.max(shake, 0.12);
+      if (msgTimer <= 0) showMsg('BOOST !', 0.7, '#5ad1ff');
+    }
+  }
+  $('boostFill').style.width = (S.boost / BOOST_T * 100).toFixed(1) + '%';
+  $('speed').style.color = S.boost > 0 ? '#5ad1ff' : '';
 
   if (drifting) {
     driftTime += dt; driftCool = 0.7;
@@ -1690,6 +1820,7 @@ function gameLogic(dt) {
 const tmpV = new THREE.Vector3(), lookV = new THREE.Vector3();
 function visuals(dt, info) {
   const fx = Math.sin(S.h), fz = Math.cos(S.h), lx = Math.cos(S.h), lz = -Math.sin(S.h);
+  const bk = Math.min(1, S.boost / 0.4); // intensité visuelle du boost
   if (!S.air) {
     const hF = groundAt(S.x + fx * 1.6, S.z + fz * 1.6), hB = groundAt(S.x - fx * 1.6, S.z - fz * 1.6);
     const hL = groundAt(S.x + lx, S.z + lz), hR = groundAt(S.x - lx, S.z - lz);
@@ -1703,7 +1834,7 @@ function visuals(dt, info) {
   car.rotation.set(S.pitch, S.h, S.roll, 'YXZ');
   const bounce = S.off && !S.air ? Math.sin(performance.now() * 0.03) * 0.03 * Math.min(info.speed / 20, 1) : 0;
   body.rotation.z += (THREE.MathUtils.clamp(S.vR * 0.012, -0.09, 0.09) - body.rotation.z) * Math.min(1, dt * 6);
-  body.rotation.x += ((S.thr ? -0.025 : 0) + (S.brk && S.vF > 1 ? 0.04 : 0) - body.rotation.x) * Math.min(1, dt * 5);
+  body.rotation.x += ((S.thr || bk > 0 ? -0.025 - bk * 0.02 : 0) + (S.brk && S.vF > 1 ? 0.04 : 0) - body.rotation.x) * Math.min(1, dt * 5);
   body.position.y = bounce + (S.air ? 0.08 : 0);
   for (const w of wheels) {
     if (w.front) w.pivot.rotation.y = S.steer * 0.5;
@@ -1711,15 +1842,19 @@ function visuals(dt, info) {
     w.pivot.position.y = S.air ? 0.28 : 0.4; // suspension détendue en l'air
   }
 
+  // flamme + traînée bleue pendant le boost
+  if (flame) { flame.visible = bk > 0.02; flame.scale.set(1, 1, bk * (0.7 + Math.random() * 0.6)); }
+  if (bk > 0.02 && Math.random() < 0.5) emitDust(S.x - fx * 2.4, S.y, S.z - fz * 2.4, 0.4, 0x5ad1ff);
+
   if (!S.air) {
     const emitting = info.drifting || (S.hb && info.speed > 5) || (S.off && info.speed > 6) || (S.thr && info.speed < 8 && info.speed > 0.5);
     [-1, 1].forEach((sd, k) => {
       const wx = S.x - fx * 1.35 + lx * 0.92 * sd, wz = S.z - fz * 1.35 + lz * 0.92 * sd, wy = groundAt(wx, wz);
       if (emitting && Math.random() < 0.85) emitDust(wx, wy, wz, Math.min(1, info.slip * 1.5 + (S.off ? 0.5 : 0)), T.dust);
       if (info.drifting || (S.hb && info.speed > 4)) {
- const pt = new THREE.Vector3(wx, wy + 0.04, wz);
+        const pt = new THREE.Vector3(wx, wy + 0.04, wz);
         if (lastSkid[k] && lastSkid[k].distanceToSquared(pt) > 0.25) { addSkid(lastSkid[k], pt); lastSkid[k] = pt; }
- else if (!lastSkid[k]) lastSkid[k] = pt;
+        else if (!lastSkid[k]) lastSkid[k] = pt;
       } else lastSkid[k] = null;
     });
   } else lastSkid[0] = lastSkid[1] = null;
@@ -1743,7 +1878,7 @@ function visuals(dt, info) {
   }
   if (shake > 0) { camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake; shake = Math.max(0, shake - dt * 2); }
   camera.lookAt(lookV);
-  const fov = 62 + Math.min(info.speed, 45) * 0.35 + (S.air ? 4 : 0);
+  const fov = 62 + Math.min(info.speed, 45) * 0.35 + (S.air ? 4 : 0) + bk * 9;
   camera.fov += (fov - camera.fov) * Math.min(1, dt * 3);
   camera.updateProjectionMatrix();
 
@@ -1770,6 +1905,7 @@ function buildMinimap() {
   c.strokeStyle = '#d9b98a'; c.lineWidth = 4; c.stroke();
   c.fillStyle = '#fff'; c.fillRect(mmX(pts[0].x) - 4, mmY(pts[0].z) - 4, 8, 8);
   c.fillStyle = '#ffcf3a'; for (const J of jumps) { c.beginPath(); c.arc(mmX(J.p.x), mmY(J.p.z), 4.5, 0, 7); c.fill(); }
+  c.fillStyle = '#5ad1ff'; for (const P of pads) { c.beginPath(); c.arc(mmX(P.p.x), mmY(P.p.z), 3, 0, 7); c.fill(); }
   mm.style.display = 'block';
 }
 function drawMinimap() {
@@ -1834,6 +1970,7 @@ function buildWorld(i) {
   buildGround();
   buildRoad();
   buildJumps();
+  buildBoosts();
   buildCrowds();
   buildDecor();
   buildForest();
@@ -1854,9 +1991,6 @@ function buildWorld(i) {
   camera.position.set(S.x - Math.sin(S.h) * 9, S.y + 4, S.z - Math.cos(S.h) * 9);
 }
 
-// =====================================================================
-//  BOUCLE
-// =====================================================================
 // =====================================================================
 //  MULTIJOUEUR EN LIGNE (PeerJS / WebRTC : connexion directe entre les 2 navigateurs)
 //  L'hôte crée une partie -> code à 4 caractères ; l'autre joueur tape le code.
@@ -1979,7 +2113,7 @@ function netMsg(c, m) {
     case 'fin':
       if (!NET.oFinished) {
         NET.oFinished = true; NET.oTime = netNum(m.time);
- if (NET.finished) netResult(); else showMsg('L’ADVERSAIRE A FINI ! ' + fmt(NET.oTime), 2.5, '#ff7a5a');
+        if (NET.finished) netResult(); else showMsg('L’ADVERSAIRE A FINI ! ' + fmt(NET.oTime), 2.5, '#ff7a5a');
       }
       break;
     case 'full': netInfo('Cette partie est déjà complète ou a déjà commencé.', '#ff7a5a'); break;
@@ -2044,6 +2178,7 @@ function buildGhost() {
     if (!mats.has(o.material)) { const m = o.material.clone(); m.map = null; m.color.set(0x2a7bff); mats.set(o.material, m); }
     o.material = mats.get(o.material);
   });
+  g.traverse(o => { if (o.isMesh && o.material && o.material.blending === THREE.AdditiveBlending && !o.material.isShaderMaterial) o.visible = false; }); // pas de flamme de boost
   const c = document.createElement('canvas'); c.width = 256; c.height = 64;
   const x = c.getContext('2d');
   x.fillStyle = 'rgba(8,30,70,.75)'; x.fillRect(0, 8, 256, 48);
@@ -2100,6 +2235,9 @@ $('btnJoin').onclick = netJoin;
 $('codeIn').addEventListener('input', e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4); });
 addEventListener('beforeunload', () => { if (NET.peer) NET.peer.destroy(); });
 
+// =====================================================================
+//  BOUCLE
+// =====================================================================
 const clock = new THREE.Clock();
 let lastCd = 4, elapsed = 0;
 function loop() {
@@ -2125,10 +2263,11 @@ function loop() {
   drawMinimap();
   if (msgTimer > 0) { msgTimer -= dt; if (msgTimer <= 0) $('msg').style.opacity = 0; }
   windU.value = elapsed;
+  boostTex.offset.y = -((elapsed * 1.4) % 1); // les chevrons défilent vers l'avant
   sky.position.copy(camera.position);
   sky.material.uniforms.time.value = elapsed;
   if (water) water.material.uniforms.time.value = elapsed;
-  gradePass.uniforms.uSpeed.value = THREE.MathUtils.clamp((info.speed - 15) / 30, 0, 1);
+  gradePass.uniforms.uSpeed.value = Math.max(THREE.MathUtils.clamp((info.speed - 15) / 30, 0, 1), Math.min(1, S.boost / 0.4) * 0.9);
   gradePass.uniforms.uTime.value = elapsed % 100;
   composer.render();
   perfTick(dt);
