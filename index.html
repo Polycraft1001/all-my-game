@@ -149,7 +149,7 @@
     // Les jeux déposés dans games/ apparaissent tout seuls (voir discover() plus bas).
     // Cette liste sert seulement à leur donner une icône, une description, une catégorie…
     const GAMES = [
-      { title:"Forest Rally Drift 3D", file:"games/forest-rally-drift.html", emoji:"🏎️", cat:"Course", color:"#1f6f43", desc:"Rallye en forêt, drift et vitesse en 3D. 👥 Multijoueur en ligne avec un code !" },
+      { title:"Forest Rally Drift 3D", file:"games/forest-rally-drift/index.html", emoji:"🏎️", cat:"Course", color:"#1f6f43", desc:"Rallye en forêt : course contre 3 IA, copilote, nitro et sauts en 3D. 👥 Multijoueur en ligne avec un code !" },
       { title:"GTA7", file:"games/gta7/index.html", emoji:"🏙️", cat:"Monde ouvert", color:"#7a1f5c", desc:"Ville 3D en monde ouvert : voitures, avions, police et missions." },
       { title:"La Chasse des Paysans 3D", file:"games/chasse-paysans-3d.html", emoji:"🌲", cat:"Action", color:"#5a3d1e", desc:"Aventure 3D dans une forêt de France. 👥 Mode en ligne à 2 par code." }
     ];
@@ -245,6 +245,8 @@
     if (location.hash === '#numworks') showTab('numworks');
 
     // Lien direct vers un jeu (ex: #games%2Faviator.html)
+    // Ancien lien de Forest Rally Drift (un seul fichier) -> nouvelle version en dossier
+    if (decodeURIComponent(location.hash.slice(1)) === 'games/forest-rally-drift.html') location.hash = encodeURIComponent('games/forest-rally-drift/index.html');
     const h = decodeURIComponent(location.hash.slice(1));
     const g0 = GAMES.find(g => g.file === h); if (g0) openGame(g0);
   </script>
