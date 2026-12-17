@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Forest Rally Drift 3D · ULTIMATE</title>
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="menu">
+  <h1>FOREST RALLY DRIFT<sup>ULTIMATE</sup></h1>
+  <h2>Affronte 3 pilotes, écoute ton copilote, drifte pour remplir ta nitro et vole sur les tremplins !</h2>
+  <div id="fileWarn">⚠ Ouvert en <b>file://</b> : les modules JavaScript sont bloqués par le navigateur.<br>Lance le jeu via GitHub Pages ou un petit serveur local (ex. <code>npx serve</code> dans le dossier du dépôt).</div>
+  <div id="opts">
+    <div class="row" id="mRow"><span>Mode</span></div>
+    <div class="row" id="dRow"><span>Difficulté</span></div>
+    <div class="row" id="qRow"><span>Qualité</span></div>
+    <div class="row" id="nRow"><span>Ambiance</span></div>
+    <div id="qHint"></div>
+  </div>
+  <div id="online">
+    <div class="row"><span>En ligne</span>
+      <button class="opt" id="btnHost">👥 Créer une partie</button>
+      <input id="codeIn" maxlength="4" placeholder="CODE" autocomplete="off" spellcheck="false">
+      <button class="opt" id="btnJoin">Rejoindre</button>
+    </div>
+    <div id="codeBig"></div>
+    <div id="onlineInfo">Joue à 2 en ligne : un joueur crée la partie et donne le code, l'autre le tape et clique sur Rejoindre.</div>
+  </div>
+  <div id="cards"></div>
+  <div id="loading">Chargement du circuit…</div>
+  <div id="loadSub"></div>
+  <div id="controls">
+    <b>Z/W ↑</b> accélérer · <b>S ↓</b> freiner · <b>Q/A D ← →</b> tourner · <b>ESPACE</b> frein à main (drift) · <b>MAJ</b> nitro<br>
+    Remplis ta jauge de <b>NITRO</b> en driftant et en sautant · <b>flèches bleues</b> = BOOST · ton <b>copilote</b> annonce les virages<br>
+    <b>C</b> caméra (poursuite, lointaine, capot, TV) · <b>R</b> replacer · <b>N</b> copilote · <b>M</b> son · <b>F</b> FPS · <b>Échap</b> menu · 🎮 manette compatible
+  </div>
+</div>
+
+<div id="lapBox" class="hud"><div id="trackName"></div><span id="posLine">POSITION <b id="pos">1</b><br></span>TOUR <b id="lap">1</b><br>TEMPS <b id="time">0:00.00</b><br>RECORD <b id="best">--</b></div>
+<div id="scoreBox" class="hud">SCORE<div id="score">0</div></div>
+<div id="drift" class="hud"><span id="driftPts">0</span><small id="driftMult">DRIFT ×1</small></div>
+<div id="note" class="hud"><span id="noteIco"></span><span id="noteTxt"></span></div>
+<div id="lights" class="hud"><i></i><i></i><i></i></div>
+<div id="msg" class="hud"></div>
+<canvas id="tacho" width="230" height="230"></canvas>
+<div id="speedBox" class="hud"><div id="gear">1</div><div id="speed">0</div><div id="speedUnit">KM/H</div><div id="nitroLbl">NITRO</div></div>
+<canvas id="minimap" width="190" height="190"></canvas>
+<div id="fps" class="hud"></div>
+<div id="netBox" class="hud"></div>
+<div id="results"><h2 id="resTitle">ARRIVÉE</h2><table id="resRows"></table><div id="resStats"></div><div id="resKeys"><b>Entrée</b> = rejouer ce circuit · <b>Échap</b> = menu</div></div>
+<div id="help" class="hud">MAJ = NITRO · ESPACE = frein à main · C = caméra · N = copilote · R = reset · M = son · F = FPS · Échap = menu</div>
+
+<script>if (location.protocol === 'file:') document.getElementById('fileWarn').style.display = 'block';</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
