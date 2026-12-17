@@ -8,7 +8,8 @@ import { windU, boostTex } from './core/textures.js';
 import { W, buildTrack, buildTVCams } from './world/track.js';
 import { buildAtmosphere, tuneMaterials, buildWater, buildNightLamps } from './world/environment.js';
 import { buildGround, buildRoad, buildJumps, buildBoosts } from './world/terrain.js';
-import { buildCrowds, updateCrowd, buildDecor, buildForest, splitInstanced } from './world/decor.js';
+import { buildCrowds, updateCrowd, buildDecor, buildForestLegacy, splitInstanced } from './world/decor.js';
+import { buildForest, updateForest } from './world/forest.js';
 import { buildWeather, updateWeather } from './fx/particles.js';
 import { buildCar } from './car/car.js';
 import { initAudio, beep } from './audio.js';
@@ -93,7 +94,8 @@ function buildWorld(i) {
   buildBoosts();
   buildCrowds();
   buildDecor();
-  buildForest();
+  // forêt réaliste (LOD + impostors) ; en cas de problème on retombe sur l'ancienne forêt
+  try { buildForest(); } catch (e) { console.warn('Forêt réaliste indisponible, forêt simple utilisée :', e); buildForestLegacy(); }
   buildWater();
   buildWeather();
   buildNightLamps();
@@ -157,6 +159,7 @@ function loop() {
   if (W.water) W.water.material.uniforms.time.value = G.elapsed;
   gradePass.uniforms.uSpeed.value = Math.max(clamp((info.speed - 15) / 30, 0, 1), Math.min(1, S_boostK()));
   gradePass.uniforms.uTime.value = G.elapsed % 100;
+  updateForest(); // vrais arbres seulement près de la caméra
   composer.render();
   perfTick();
 }

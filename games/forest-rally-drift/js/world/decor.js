@@ -244,9 +244,10 @@ export function buildDecor() {
 }
 
 // =====================================================================
-//  FORÊT (sapins + feuillus / bouleaux)
+//  ANCIENNE FORÊT (cônes + sphères) : utilisée seulement en secours si la forêt
+//  réaliste (world/forest.js) plante au chargement.
 // =====================================================================
-export function buildForest() {
+export function buildForestLegacy() {
   const T = G.T, Q = G.Q;
   const ok = (x, z) => Math.hypot(x, z) < 640 && trackDist(x, z) > ROAD_W / 2 + 7 && (!T.lake || terrainH(x, z) > WATER_Y + 0.8) && isClear(x, z);
   const bandPt = () => { const i = Math.floor(R() * NS), s = R() < 0.5 ? -1 : 1, [x, z] = side(i, s, ROAD_W / 2 + 4 + Math.pow(R(), 1.6) * 75); return [x + rnd(-2, 2), z + rnd(-2, 2)]; };
@@ -314,9 +315,10 @@ export function buildForest() {
 //  Un InstancedMesh qui couvre toute la carte n'est jamais coupé par le frustum culling.
 //  On le découpe en blocs de 90 m, chacun avec sa sphère englobante : ce qui est hors
 //  champ ou au-delà de la distance de vue (caméra ET ombres) n'est plus dessiné.
+//  (La forêt réaliste gère ses propres blocs : marquée userData.noSplit.)
 // =====================================================================
 export function splitInstanced(cell = 90) {
-  const list = scene.children.filter(o => o.isInstancedMesh && o.count > 150 && !W.specMeshes.includes(o));
+  const list = scene.children.filter(o => o.isInstancedMesh && o.count > 150 && !W.specMeshes.includes(o) && !o.userData.noSplit);
   const mx = new THREE.Matrix4(), v = new THREE.Vector3(), col = new THREE.Color();
   for (const im of list) {
     const groups = new Map();
