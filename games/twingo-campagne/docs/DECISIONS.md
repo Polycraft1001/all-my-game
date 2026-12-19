@@ -38,4 +38,9 @@ Raison : modèle simple, stable et réglable ; valeurs physiques réelles (puiss
 
 ## D-009 — Clavier par `KeyboardEvent.code` (2026-12-19)
 Décision : lire la position physique des touches (`KeyW`, `KeyA`…) et non le caractère.
-Raison : ZQSD sur AZERTY et WASD sur QWERTY fonctionnent avec la même configuration.
+Raison : ZQSD sur AZERTY et WASD sur QWERTY fonctionnent avec la méthode configuration.
+
+## D-010 — Une Twingo « agressive » sans tricher sur la physique (2026-12-19)
+Contexte : l'utilisateur veut une Twingo qui « envoie » plus, mais le projet vise le réalisme (58 ch, ~13 s au 0-100).
+Décision : (1) la sensation vient d'abord de la caméra (FOV, recul, vibrations), de la boîte de vitesses (1.6) et du son (6.1) ; (2) plus de puissance = **préparations au choix** (1.7), avec valeurs réelles (58 / 75 ch) ou marquées [estim] pour la prépa fictive. On ne gonfle pas en douce les réglages « origine ».
+Raison : garder une Twingo d'origine crédible tout en offrant une version qui pousse fort.
