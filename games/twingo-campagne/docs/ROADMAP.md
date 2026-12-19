@@ -1,0 +1,73 @@
+# ROADMAP
+
+Légende : `[x]` fait · `[~]` en cours / non testé · `[ ]` à faire
+Chaque phase a un **critère de fin** : on ne passe pas à la suivante tant qu'il n'est pas rempli.
+
+---
+
+## Phase 0 — Fondations
+- [x] 0.1 Arborescence + docs (README, AGENTS, STATUS, ROADMAP…)
+- [~] 0.2 Scène Three.js minimale (sol, lumière, caméra, ombres) — écrite, non testée
+- [ ] 0.3 Vérifier en local et via GitHub Pages
+- [ ] 0.4 Boucle de jeu à pas fixe (`core/loop.js`) + chargement de Rapier (`physics/world.js`)
+- [ ] 0.5 Panneau debug (FPS, vitesse, position) activable avec une touche
+
+**Critère de fin :** une boîte tombe sur un sol physique, 60 FPS stables, aucune erreur console.
+
+## Phase 1 — Conduite (le cœur du jeu)
+- [ ] 1.1 Véhicule physique avec `DynamicRayCastVehicleController` (4 roues, suspensions)
+- [ ] 1.2 Contrôles clavier (ZQSD/flèches, frein à main) + manette (Gamepad API)
+- [ ] 1.3 Caméra poursuite fluide (ressort amorti), caméra capot
+- [ ] 1.4 Réglages Twingo : traction, ~800 kg, ~55 ch (estimations à sourcer)
+- [ ] 1.5 Surfaces : asphalte / terre / herbe / boue avec adhérence différente
+- [ ] 1.6 Boîte de vitesses simple (régime moteur, rapports)
+
+**Critère de fin :** sur un terrain plat avec des bosses, la conduite est crédible (glisse, transfert de masse, freinage).
+
+## Phase 2 — Le monde : campagne
+- [ ] 2.1 Terrain par heightmap (collines douces) + collider physique
+- [ ] 2.2 Route départementale + chemins de terre
+- [ ] 2.3 Champs de blé / maïs (instancing, herbe animée par le vent)
+- [ ] 2.4 Vignes en rangs avec piquets et fils (InstancedMesh)
+- [ ] 2.5 Ferme, clôtures, ballots de paille, arbres, panneaux
+- [ ] 2.6 Ciel (HDRI), brouillard, lumière de fin d'après-midi
+- [ ] 2.7 Performance : LOD, frustum culling, budget draw calls
+
+**Critère de fin :** une carte d'environ 1 km² jouable à 60 FPS sur un PC moyen.
+
+## Phase 3 — Véhicules réalistes
+- [ ] 3.1 Import glTF de la Twingo (carrosserie + roues séparées)
+- [ ] 3.2 Import du C15 (réglages : propulsion/traction, masse, suspensions plus souples)
+- [ ] 3.3 Sélection du véhicule
+- [ ] 3.4 Dégâts visuels : déformation de la carrosserie aux impacts
+- [ ] 3.5 Pièces détachables (pare-chocs, portières, rétros)
+- [ ] 3.6 Phares, feux stop, vitres qui se brisent
+
+**Critère de fin :** les deux véhicules se conduisent différemment et s'abîment de façon crédible.
+
+## Phase 4 — Chaos et destruction
+- [ ] 4.1 Objets destructibles : piquets de vigne, clôtures, ballots, poubelles
+- [ ] 4.2 Bonbonnes de gaz : explosion (onde de choc = impulsion radiale), feu, fumée
+- [ ] 4.3 Système de particules (débris, terre, paille, étincelles)
+- [ ] 4.4 Poussière derrière les roues, traces de pneus, ornières dans la boue
+- [ ] 4.5 Score de chaos (dégâts causés, sauts, dérapages)
+
+**Critère de fin :** un passage dans une vigne avec explosion donne un effet spectaculaire sans chute de FPS.
+
+## Phase 5 — Rendu réaliste
+- [ ] 5.1 Matériaux PBR partout, tone mapping ACES, couleurs sRGB correctes
+- [ ] 5.2 Ombres en cascade (CSM)
+- [ ] 5.3 Post-process : SSAO, bloom (explosions), motion blur léger
+- [ ] 5.4 Réglages graphiques (bas / moyen / haut)
+
+## Phase 6 — Son
+- [ ] 6.1 Moteur selon le régime (samples mélangés)
+- [ ] 6.2 Crissements de pneus, chocs, tôle froissée
+- [ ] 6.3 Explosions, ambiance campagne (oiseaux, vent, tracteur au loin)
+
+## Phase 7 — Gameplay et finition
+- [ ] 7.1 HUD (compteur, score de chaos), menu, pause
+- [ ] 7.2 Défis (ex. : « détruire 50 piquets en 60 s »)
+- [ ] 7.3 Meilleurs scores en `localStorage`
+- [ ] 7.4 Intégration au portail : ajouter le jeu dans le tableau `GAMES` de l'`index.html` racine
+- [ ] 7.5 (Optionnel) Contrôles tactiles mobiles
