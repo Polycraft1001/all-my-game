@@ -9,8 +9,8 @@ Chaque phase a un **critère de fin** : on ne passe pas à la suivante tant qu'i
 - [x] 0.1 Arborescence + docs (README, AGENTS, STATUS, ROADMAP…)
 - [~] 0.2 Scène Three.js minimale (sol, lumière, caméra, ombres) — écrite, non testée
 - [ ] 0.3 Vérifier en local et via GitHub Pages
-- [ ] 0.4 Boucle de jeu à pas fixe (`core/loop.js`) + chargement de Rapier (`physics/world.js`)
-- [ ] 0.5 Panneau debug (FPS, vitesse, position) activable avec une touche
+- [~] 0.4 Boucle de jeu à pas fixe (`core/loop.js`) + chargement de Rapier (`physics/world.js`) — écrite, non testée
+- [~] 0.5 Panneau debug (FPS, vitesse, position) activable avec une touche — écrit, non testé
 
 **Critère de fin :** une boîte tombe sur un sol physique, 60 FPS stables, aucune erreur console.
 
