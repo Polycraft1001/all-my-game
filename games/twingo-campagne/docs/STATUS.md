@@ -13,7 +13,7 @@
 
 ## Demande de l'utilisateur en cours
 
-La Twingo doit paraître **plus agressive / plus nerveuse** sans casser le réalisme. Pistes (voir D-009) :
+La Twingo doit paraître **plus agressive / plus nerveuse** sans casser le réalisme. Pistes (voir D-010) :
 1. ✅ Sensation visuelle (caméra) — fait, à tester.
 2. 1.6 Boîte de vitesses : rapports courts = vraies reprises en 1re/2e, coupure à l'accélération. Gros gain de ressenti.
 3. Préparations au choix : origine 58 ch (D7F), 1.2 16V 75 ch (D4F, a existé), « prépa » fictive marquée [estim].
