@@ -37,7 +37,9 @@ export class Game {
     this.car = new Vehicle(physics, TWINGO, this.world.spawn);
     this.scene.add(this.car.mesh);
     this.input = new Input();
-    this.cameraRig = new CameraRig(this.camera);
+    // La caméra de poursuite reste au-dessus du relief (et pas au-dessus de y = 0).
+    const terrain = this.world.terrain;
+    this.cameraRig = new CameraRig(this.camera, { groundAt: (x, z) => terrain.heightAt(x, z) });
     this.sound = new EngineSound();
     this.hud = new Hud();
 

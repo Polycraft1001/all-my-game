@@ -2,6 +2,11 @@
 
 > Ajouter les nouvelles entrées EN HAUT. 3 à 5 lignes max par session.
 
+## 2026-12-19 (7)
+- Retour utilisateur sur la phase 2 : ça tourne, mais rendu jugé encore modeste ; caméra « vue du dessus ».
+- Cause : plancher caméra à y = 0,4 m absolu, alors que le relief descend sous 0 → caméra très haute dans les creux.
+- Correctif (non testé) : `core/camera-rig.js` option `groundAt` + `groundClearance` 0,6 m, branchée sur `terrain.heightAt` dans `core/game.js`.
+
 ## 2026-12-19 (6)
 - Demande : passer à la phase 2. Phase 1 close (sans retour détaillé sur boîte/prépas/sols/son).
 - Carte 1 km² dans `src/world/` (non testée) : terrain heightfield 2 m (2.1), départementale + 4 chemins + boue (2.2), 5 champs blé/maïs avec vent (2.3), 3 parcelles de vignes (2.4).
