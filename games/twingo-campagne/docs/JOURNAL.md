@@ -2,6 +2,11 @@
 
 > Ajouter les nouvelles entrées EN HAUT. 3 à 5 lignes max par session.
 
+## 2026-12-19 (4)
+- 1.1-1.4 essayés par l'utilisateur : physique jugée bonne → cochés.
+- Demande : Twingo « plus agressive ». Ajout de la sensation de vitesse dans `core/camera-rig.js` (FOV dynamique, caméra basse, recul à l'accélération, vibrations). Non testé.
+- Roadmap : 1.6 boîte passée prioritaire, ajout de 1.7 préparations moteur.
+
 ## 2026-12-19 (3)
 - Phase 0 validée par l'utilisateur (la boîte tombe ; pas de rebond = restitution 0, normal).
 - 1.1-1.4 : `physics/vehicle.js` (Twingo raycast), `vehicles/twingo.js`, `core/input.js` (clavier + manette), `core/camera-rig.js` (poursuite/capot).

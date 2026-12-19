@@ -15,12 +15,14 @@ Chaque phase a un **critère de fin** : on ne passe pas à la suivante tant qu'i
 **Critère de fin :** une boîte tombe sur un sol physique, 60 FPS stables, aucune erreur console.
 
 ## Phase 1 — Conduite (le cœur du jeu)
-- [~] 1.1 Véhicule physique avec `DynamicRayCastVehicleController` (4 roues, suspensions) — écrit, non testé
-- [~] 1.2 Contrôles clavier (ZQSD/flèches, frein à main) + manette (Gamepad API) — écrit, non testé
-- [~] 1.3 Caméra poursuite fluide, caméra capot — écrit, non testé
-- [~] 1.4 Réglages Twingo : traction, ~820 kg, 58 ch — valeurs posées, à régler aux essais
+- [x] 1.1 Véhicule physique avec `DynamicRayCastVehicleController` (4 roues, suspensions) — validé au ressenti
+- [x] 1.2 Contrôles clavier (ZQSD/flèches, frein à main) + manette (Gamepad API) — clavier OK, manette non confirmée
+- [x] 1.3 Caméra poursuite fluide, caméra capot
+  - [~] 1.3b Sensation de vitesse : FOV dynamique, recul à l'accélération, vibrations — écrit, non testé
+- [x] 1.4 Réglages Twingo : traction, ~820 kg, 58 ch — validé au ressenti
 - [ ] 1.5 Surfaces : asphalte / terre / herbe / boue avec adhérence différente
-- [ ] 1.6 Boîte de vitesses simple (régime moteur, rapports)
+- [ ] 1.6 Boîte de vitesses simple (régime moteur, rapports) — **prioritaire** (nervosité de la Twingo)
+- [ ] 1.7 Préparations moteur au choix : origine 58 ch, 16V 75 ch, prépa fictive [estim]
 
 **Critère de fin :** sur un terrain plat avec des bosses, la conduite est crédible (glisse, transfert de masse, freinage).
 

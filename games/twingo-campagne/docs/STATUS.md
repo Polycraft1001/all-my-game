@@ -3,30 +3,29 @@
 > Fichier court, à garder à jour à chaque fin de session. Max ~40 lignes.
 
 **Dernière mise à jour :** 2026-12-19
-**Phase en cours :** Phase 1 — Conduite (1.1 à 1.4 écrits, **non testés**)
+**Phase en cours :** Phase 1 — Conduite (1.1 à 1.4 validés au ressenti, 1.5 / 1.6 à faire)
 
 ## Fait
 
-- Phase 0 testée par l'utilisateur : la boîte tombe et se pose. Pas de rebond = normal (restitution Rapier à 0 par défaut). FPS / console non confirmés explicitement.
-- 1.1 `physics/vehicle.js` : Twingo sur `DynamicRayCastVehicleController`, traction, suspension, freins, frein à main, traînée + roulement.
-- 1.2 `core/input.js` : ZQSD/WASD/flèches, Espace, manette (stick, RT/LT, A/B).
-- 1.3 `core/camera-rig.js` : caméra poursuite + capot (touche C). T = remettre sur roues.
-- 1.4 `vehicles/twingo.js` : réglages (fiche technique + estimations, voir commentaires).
-- Piste de test : 2 tremplins, dos-d'âne, dévers, mur de 24 caisses à z = -110.
+- Phase 0 validée par l'utilisateur.
+- 1.1-1.4 essayés par l'utilisateur : « la physique est pas mal faite ». Points détaillés (0-100, manette, console) non confirmés.
+- Caméra : sensation de vitesse ajoutée dans `core/camera-rig.js` (FOV dynamique 60→76°, caméra plus basse/proche, recul à l'accélération, vibrations). **Non testé.**
+
+## Demande de l'utilisateur en cours
+
+La Twingo doit paraître **plus agressive / plus nerveuse** sans casser le réalisme. Pistes (voir D-009) :
+1. ✅ Sensation visuelle (caméra) — fait, à tester.
+2. 1.6 Boîte de vitesses : rapports courts = vraies reprises en 1re/2e, coupure à l'accélération. Gros gain de ressenti.
+3. Préparations au choix : origine 58 ch (D7F), 1.2 16V 75 ch (D4F, a existé), « prépa » fictive marquée [estim].
+4. 6.1 Son moteur (énorme effet sur la sensation d'agressivité), à avancer si possible.
 
 ## Prochaine tâche
 
-**Tester la conduite** puis régler :
-1. Z fait avancer (si la voiture recule → inverser l'essieu `{x:1}` → `{x:-1}` dans vehicle.js, voir D-008).
-2. Q tourne à gauche, D à droite. Frein / marche arrière avec S. Espace fait décrocher l'arrière.
-3. Vitesse max ≈ 150 km/h en ligne droite, ~13-15 s pour 0-100 (Twingo réelle ≈ 13 s).
-4. Tremplins, bosses, mur de caisses : pas de passage à travers, pas d'explosion physique.
-5. Caméra C, manette si dispo, aucune erreur console.
-Si OK → cocher 1.1-1.4, puis **1.5 surfaces** ou **1.6 boîte de vitesses**.
+1. Tester la caméra : FOV qui s'ouvre vers 100-150 km/h, recul au démarrage, plongée au freinage, vibrations légères. Si trop fort → réduire `fovBoost`, `accelPull`, `shake` dans DEFAULTS de camera-rig.js.
+2. Puis **1.6 boîte de vitesses** (nouveau fichier `physics/gearbox.js`, rapports Twingo dans `vehicles/twingo.js`).
 
 ## Problèmes / questions ouvertes
 
-- Sens de l'essieu / signe de la force moteur : déduit du code Rapier/Bullet, non vérifié.
 - Les roues tournent visuellement même bloquées (rotation calculée depuis la vitesse).
 - Modèles 3D Twingo / C15 avec licence compatible : à trouver (ASSETS.md).
 - Rapier 0.21.0 existe ; on reste en 0.19.3 (D-006).
