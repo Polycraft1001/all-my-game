@@ -38,7 +38,7 @@ Raison : modèle simple, stable et réglable ; valeurs physiques réelles (puiss
 
 ## D-009 — Clavier par `KeyboardEvent.code` (2026-12-19)
 Décision : lire la position physique des touches (`KeyW`, `KeyA`…) et non le caractère.
-Raison : ZQSD sur AZERTY et WASD sur QWERTY fonctionnent avec la méthode configuration.
+Raison : ZQSD sur AZERTY et WASD sur QWERTY fonctionnent avec la même configuration.
 
 ## D-010 — Une Twingo « agressive » sans tricher sur la physique (2026-12-19)
 Contexte : l'utilisateur veut une Twingo qui « envoie » plus, mais le projet vise le réalisme (58 ch, ~13 s au 0-100).
