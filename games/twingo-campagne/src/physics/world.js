@@ -12,7 +12,8 @@ export class PhysicsWorld {
   constructor(gravity) {
     this.RAPIER = RAPIER;
     this.world = new RAPIER.World(gravity);
-    this.links = []; // { body, mesh, prevPos, currPos, prevRot, currRot }
+    this.links = [];          // { body, mesh, prevPos, currPos, prevRot, currRot }
+    this.surfaces = new Map(); // handle de collider → type de sol (clé de SURFACES)
   }
 
   setTimestep(dt) {
@@ -20,14 +21,21 @@ export class PhysicsWorld {
   }
 
   // half = demi-dimensions { x, y, z } en mètres. rotation : quaternion { x, y, z, w } optionnel.
-  addFixedBox(half, position, friction = 0.8, rotation = null) {
+  // surface : type de sol (voir physics/surfaces.js), optionnel.
+  addFixedBox(half, position, friction = 0.8, rotation = null, surface = null) {
     const desc = RAPIER.RigidBodyDesc.fixed().setTranslation(position.x, position.y, position.z);
     if (rotation) desc.setRotation({ x: rotation.x, y: rotation.y, z: rotation.z, w: rotation.w });
     const body = this.world.createRigidBody(desc);
-    this.world.createCollider(
+    const collider = this.world.createCollider(
       RAPIER.ColliderDesc.cuboid(half.x, half.y, half.z).setFriction(friction), body
     );
+    if (surface) this.surfaces.set(collider.handle, surface);
     return body;
+  }
+
+  // Type de sol d'un collider (ou null si inconnu / pas de collider).
+  surfaceOf(collider) {
+    return collider ? this.surfaces.get(collider.handle) ?? null : null;
   }
 
   // rotation : quaternion { x, y, z, w } (un THREE.Quaternion convient).

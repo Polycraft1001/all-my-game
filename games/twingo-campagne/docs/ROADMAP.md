@@ -20,9 +20,9 @@ Chaque phase a un **critère de fin** : on ne passe pas à la suivante tant qu'i
 - [x] 1.3 Caméra poursuite fluide, caméra capot
   - [~] 1.3b Sensation de vitesse : FOV dynamique, recul à l'accélération, vibrations — écrit, non testé
 - [x] 1.4 Réglages Twingo : traction, ~820 kg, 58 ch — validé au ressenti
-- [ ] 1.5 Surfaces : asphalte / terre / herbe / boue avec adhérence différente
-- [ ] 1.6 Boîte de vitesses simple (régime moteur, rapports) — **prioritaire** (nervosité de la Twingo)
-- [ ] 1.7 Préparations moteur au choix : origine 58 ch, 16V 75 ch, prépa fictive [estim]
+- [~] 1.5 Surfaces : asphalte / terre / herbe / boue avec adhérence différente — écrit, non testé
+- [~] 1.6 Boîte de vitesses (régime, courbe de couple, rapports, rupteur, auto/manuelle) — écrit, non testé
+- [~] 1.7 Préparations moteur au choix : origine 58 ch, 16V 75 ch, prépa fictive [estim] — écrit, non testé
 
 **Critère de fin :** sur un terrain plat avec des bosses, la conduite est crédible (glisse, transfert de masse, freinage).
 
@@ -63,12 +63,12 @@ Chaque phase a un **critère de fin** : on ne passe pas à la suivante tant qu'i
 - [ ] 5.4 Réglages graphiques (bas / moyen / haut)
 
 ## Phase 6 — Son
-- [ ] 6.1 Moteur selon le régime (samples mélangés)
+- [~] 6.1 Moteur selon le régime — version synthétisée (Web Audio) écrite, non testée ; samples sous licence plus tard (D-013)
 - [ ] 6.2 Crissements de pneus, chocs, tôle froissée
 - [ ] 6.3 Explosions, ambiance campagne (oiseaux, vent, tracteur au loin)
 
 ## Phase 7 — Gameplay et finition
-- [ ] 7.1 HUD (compteur, score de chaos), menu, pause
+- [~] 7.1 HUD (compteur, score de chaos), menu, pause — HUD minimal fait (`ui/hud.js`), reste score, menu, pause
 - [ ] 7.2 Défis (ex. : « détruire 50 piquets en 60 s »)
 - [ ] 7.3 Meilleurs scores en `localStorage`
 - [ ] 7.4 Intégration au portail : ajouter le jeu dans le tableau `GAMES` de l'`index.html` racine

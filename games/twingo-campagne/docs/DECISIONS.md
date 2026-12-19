@@ -35,6 +35,7 @@ Raison : simulation stable et identique quel que soit l'écran (60/120/144 Hz), 
 Décision : `DynamicRayCastVehicleController` de Rapier, essieu `+X` et rayon `-Y` (avant = -Z). Force moteur = min(force max, puissance × rendement / vitesse) tant qu'il n'y a pas de boîte (1.6). Traînée aéro et résistance au roulement appliquées par nous. Vitesse avant et rotation visuelle des roues calculées par nous (pas `currentVehicleSpeed`, dont l'axe avant par défaut est +X).
 Raison : modèle simple, stable et réglable ; valeurs physiques réelles (puissance, Cx, masse) donnent une vitesse max crédible.
 À vérifier : signe de l'essieu (si la voiture recule avec Z, passer l'essieu à `-X`).
+Mise à jour : la formule puissance/vitesse est remplacée par la boîte de vitesses (D-011).
 
 ## D-009 — Clavier par `KeyboardEvent.code` (2026-12-19)
 Décision : lire la position physique des touches (`KeyW`, `KeyA`…) et non le caractère.
@@ -44,3 +45,15 @@ Raison : ZQSD sur AZERTY et WASD sur QWERTY fonctionnent avec la même configura
 Contexte : l'utilisateur veut une Twingo qui « envoie » plus, mais le projet vise le réalisme (58 ch, ~13 s au 0-100).
 Décision : (1) la sensation vient d'abord de la caméra (FOV, recul, vibrations), de la boîte de vitesses (1.6) et du son (6.1) ; (2) plus de puissance = **préparations au choix** (1.7), avec valeurs réelles (58 / 75 ch) ou marquées [estim] pour la prépa fictive. On ne gonfle pas en douce les réglages « origine ».
 Raison : garder une Twingo d'origine crédible tout en offrant une version qui pousse fort.
+
+## D-011 — Moteur + boîte : courbe de couple et embrayage simplifié (2026-12-19)
+Décision : `physics/gearbox.js`. Force aux roues = couple(régime) × pédale × rapport × pont × rendement / rayon. Embrayage fermé : régime = régime des roues ; patinage seulement en 1re/R (régime visé `launchRpm`). Passage de rapport = `shiftTime` sans couple. Rupteur à hystérésis (coupe puis réinjecte → rebond). Frein moteur = frottements internes ramenés aux roues, appliqué en **frein** (pas en force négative, sinon le frein de service serait ignoré sur les roues motrices). Boîte auto par défaut ; E/A (LB/RB) passent en manuel séquentiel, B rebascule. Pas de calage moteur.
+Raison : sensation réaliste (reprises en 1re/2e, coupure au passage, rupteur) avec un modèle court et stable. Le patinage des roues est géré par le contrôleur Rapier (force plafonnée par l'adhérence).
+
+## D-012 — Types de sol par collider (2026-12-19)
+Décision : chaque collider fixe peut porter un type de sol (Map handle → type dans `PhysicsWorld`). Le véhicule lit le collider touché par chaque roue avec `controller.wheelGroundObject(i)` et module `frictionSlip`, la raideur latérale et la résistance au roulement. Collider inconnu = asphalte.
+À vérifier : présence de `wheelGroundObject` dans Rapier 0.19.3 (le code teste son existence ; sinon tout reste « asphalte »). Avec le terrain heightmap (2.1), un seul collider → il faudra une carte de sols (texture/grille) au lieu d'un type par collider.
+
+## D-013 — Son moteur synthétisé d'abord (2026-12-19)
+Décision : son moteur généré en Web Audio (oscillateurs à la fréquence d'allumage + saturation + filtre + bruit), aucun fichier.
+Raison : aucune question de licence, réagit déjà au régime, à la charge et au rupteur. Des samples enregistrés (sous licence notée dans ASSETS.md) pourront le remplacer ou s'y mélanger plus tard.

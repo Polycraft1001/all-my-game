@@ -8,7 +8,8 @@ try {
   game.start();
   overlay.textContent =
     'Twingo Campagne — Phase 1 · Z/Q/S/D ou flèches : conduire · Espace : frein à main · ' +
-    'C : caméra · T : remettre sur roues · R : caisse · I : debug';
+    'E / A : monter / descendre un rapport · B : boîte auto/manuelle · P : préparation moteur · ' +
+    'N : son · C : caméra · T : remettre sur roues · R : caisse · I : debug';
 } catch (err) {
   console.error(err);
   overlay.textContent = `Erreur au démarrage : ${err.message}`;

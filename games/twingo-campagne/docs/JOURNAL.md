@@ -2,6 +2,11 @@
 
 > Ajouter les nouvelles entrées EN HAUT. 3 à 5 lignes max par session.
 
+## 2026-12-19 (5)
+- Demande : avancer de 3-4 étapes d'un coup. Faits (non testés) : 1.6 boîte de vitesses (`physics/gearbox.js`), 1.7 préparations 58 / 75 / ~110 ch (touche P), 1.5 sols (`physics/surfaces.js` + zones sur la piste de test).
+- 6.1 son moteur synthétisé (`audio/engine-sound.js`), HUD minimal (`ui/hud.js`).
+- Touches : E/A rapports (LB/RB), B auto/manuelle, P prépa, N son. Décisions D-011 à D-013.
+
 ## 2026-12-19 (4)
 - 1.1-1.4 essayés par l'utilisateur : physique jugée bonne → cochés.
 - Demande : Twingo « plus agressive ». Ajout de la sensation de vitesse dans `core/camera-rig.js` (FOV dynamique, caméra basse, recul à l'accélération, vibrations). Non testé.

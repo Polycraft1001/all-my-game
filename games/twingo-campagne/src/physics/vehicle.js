@@ -7,6 +7,8 @@
 // - setWheelBrake = impulsion max par pas (N·s), ignorée sur une roue qui reçoit une force moteur ;
 // - avant de la roue = normale du sol × essieu → essieu +X donne un avant -Z.
 import * as THREE from 'three';
+import { Gearbox } from './gearbox.js';
+import { SURFACES, DEFAULT_SURFACE } from './surfaces.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const AIR_DENSITY = 1.225; // kg/m³ (niveau de la mer, 15 °C)
@@ -24,12 +26,26 @@ export class Vehicle {
     this.steer = 0;       // angle des roues avant (rad), + = vers la gauche
     this.engineForce = 0; // N, total aux roues motrices (affiché en debug)
     this.wheelSpin = 0;   // rad, rotation visuelle des roues
+    this.prepIndex = 0;   // préparation moteur active (spec.preps)
+    this.gearbox = new Gearbox(spec.preps[0]);
 
     this.body = this.#createBody(position, yaw);
     this.mesh = this.#createMesh();
     physics.link(this.body, this.mesh);
     this.controller = physics.world.createVehicleController(this.body);
     this.wheels = this.#createWheels();
+    this.surfaces = this.wheels.map(() => DEFAULT_SURFACE); // type de sol sous chaque roue
+  }
+
+  get prep() {
+    return this.spec.preps[this.prepIndex];
+  }
+
+  // Préparation suivante (origine → 16V → prépa → origine…). Garde le mode de boîte.
+  cyclePrep() {
+    this.prepIndex = (this.prepIndex + 1) % this.spec.preps.length;
+    this.gearbox.setPrep(this.prep);
+    return this.prep;
   }
 
   // Vitesse le long de l'avant du véhicule (m/s), négative en marche arrière.
@@ -49,6 +65,7 @@ export class Vehicle {
   update(dt, input) {
     const s = this.spec;
     const c = this.controller;
+    const gb = this.gearbox;
     const v = this.forwardSpeed();
 
     // Direction : angle max réduit avec la vitesse, braquage progressif (pas de coup de volant instantané).
@@ -57,32 +74,39 @@ export class Vehicle {
     const step = s.steering.rate * dt;
     this.steer += THREE.MathUtils.clamp(target - this.steer, -step, step);
 
-    // Accélérateur / frein / marche arrière. Sans boîte de vitesses (étape 1.6) :
-    // force = min(force max, puissance utile / vitesse).
-    const e = s.engine;
-    let force = 0;
+    // Pédales → avancer, reculer ou freiner. 1re et marche arrière s'engagent seules à l'arrêt.
+    let pedal = 0;
     let brake = 0;
     if (input.throttle > 0 && v > -1) {
-      force = input.throttle * Math.min(e.maxForce, (e.power * e.efficiency) / Math.max(v, 1));
+      if (gb.gear <= 0) gb.engage(1);
+      pedal = input.throttle;
     } else if (input.throttle > 0) {
       brake = input.throttle; // on recule encore : accélérer = d'abord freiner
     } else if (input.brake > 0 && v > 1) {
       brake = input.brake;
-    } else if (input.brake > 0 && v > -e.reverseMaxSpeed) {
-      force = -input.brake * e.reverseForce;
+    } else if (input.brake > 0) {
+      gb.engage(-1);
+      if (v > -s.reverseMaxSpeed) pedal = input.brake;
     }
-    this.engineForce = force;
+    const out = gb.update(dt, pedal, v, s.wheelRadius);
+    this.engineForce = out.force;
+    this.#updateSurfaces();
 
     const drivenCount = this.wheels.filter((w) => w.driven).length;
+    const engineBrake = (out.drag * dt) / drivenCount; // frein moteur → impulsion par roue motrice
+    const prepGrip = this.prep.grip ?? 1;
     this.wheels.forEach((w, i) => {
+      const surf = SURFACES[this.surfaces[i]];
       const handbrake = input.handbrake && !w.front;
       let b = brake * s.brakes.perWheel;
-      if (w.driven && force === 0) b = Math.max(b, s.brakes.engineBrake);
+      if (w.driven && out.force === 0) b = Math.max(b, s.brakes.engineBrake, engineBrake);
       if (handbrake) b = Math.max(b, s.brakes.handbrake);
+      const side = handbrake ? s.tyres.handbrakeSideStiffness : s.tyres.sideStiffness;
       c.setWheelSteering(i, w.front ? this.steer : 0);
-      c.setWheelEngineForce(i, w.driven ? force / drivenCount : 0);
+      c.setWheelEngineForce(i, w.driven ? out.force / drivenCount : 0);
       c.setWheelBrake(i, b);
-      c.setWheelSideFrictionStiffness(i, handbrake ? s.tyres.handbrakeSideStiffness : s.tyres.sideStiffness);
+      c.setWheelFrictionSlip(i, s.tyres.frictionSlip * surf.grip * prepGrip);
+      c.setWheelSideFrictionStiffness(i, side * surf.sideGrip);
     });
 
     this.#applyResistances(dt);
@@ -113,14 +137,32 @@ export class Vehicle {
     this.steer = 0;
   }
 
-  // Traînée aérodynamique (½ ρ Cx S v²) + résistance au roulement (Crr m g), opposées à la vitesse.
+  // Sol sous chaque roue (contact du pas précédent). Si l'API Rapier ne fournit pas
+  // wheelGroundObject, on reste sur le sol par défaut.
+  #updateSurfaces() {
+    const c = this.controller;
+    const canRead = typeof c.wheelGroundObject === 'function';
+    this.wheels.forEach((_, i) => {
+      const collider = canRead && c.wheelIsInContact(i) ? c.wheelGroundObject(i) : null;
+      this.surfaces[i] = this.physics.surfaceOf(collider) ?? DEFAULT_SURFACE;
+    });
+  }
+
+  // Traînée aérodynamique (½ ρ Cx S v²) + résistance au roulement (Crr m g, selon le sol), opposées à la vitesse.
   #applyResistances(dt) {
     const a = this.spec.aero;
     const vel = this.body.linvel();
     const speed = Math.hypot(vel.x, vel.y, vel.z);
     if (speed < 0.1) return;
     let k = 0.5 * AIR_DENSITY * a.cd * a.area * speed * dt;
-    if (this.wheelsInContact() > 0) k += (a.rollingResistance * this.spec.mass * G * dt) / speed;
+    let sum = 0;
+    let n = 0;
+    this.wheels.forEach((_, i) => {
+      if (!this.controller.wheelIsInContact(i)) return;
+      sum += SURFACES[this.surfaces[i]].rolling;
+      n++;
+    });
+    if (n > 0) k += (a.rollingResistance * (sum / n) * this.spec.mass * G * dt) / speed;
     this.body.applyImpulse({ x: -vel.x * k, y: -vel.y * k, z: -vel.z * k }, true);
   }
 

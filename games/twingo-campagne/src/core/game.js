@@ -7,7 +7,10 @@ import { Input } from './input.js';
 import { CameraRig } from './camera-rig.js';
 import { PhysicsWorld } from '../physics/world.js';
 import { Vehicle } from '../physics/vehicle.js';
+import { SURFACES } from '../physics/surfaces.js';
 import { TWINGO } from '../vehicles/twingo.js';
+import { EngineSound } from '../audio/engine-sound.js';
+import { Hud } from '../ui/hud.js';
 
 const SUN_OFFSET = new THREE.Vector3(30, 40, 20);
 
@@ -30,6 +33,8 @@ export class Game {
     this.scene.add(this.car.mesh);
     this.input = new Input();
     this.cameraRig = new CameraRig(this.camera);
+    this.sound = new EngineSound();
+    this.hud = new Hud();
 
     this.debug = new DebugPanel(CONFIG.debug);
     this.loop = new FixedStepLoop({
@@ -79,17 +84,23 @@ export class Game {
     this.scene = scene;
   }
 
-  // Piste de test : sol plat, tremplins, dos-d'âne, dévers, mur de caisses.
+  // Piste de test : herbe partout, dalle d'asphalte (départ + modules), zone de terre, zone de boue,
+  // tremplins, dos-d'âne, dévers, mur de caisses.
   #createTestTrack() {
     const size = CONFIG.test.groundSize;
     const ground = new THREE.Mesh(
       new THREE.PlaneGeometry(size, size),
-      new THREE.MeshStandardMaterial({ color: 0x6f8f3a, roughness: 1 })
+      new THREE.MeshStandardMaterial({ color: SURFACES.grass.color, roughness: 1 })
     );
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
     this.scene.add(ground);
-    this.physics.addFixedBox({ x: size / 2, y: 0.5, z: size / 2 }, { x: 0, y: -0.5, z: 0 });
+    this.physics.addFixedBox({ x: size / 2, y: 0.5, z: size / 2 }, { x: 0, y: -0.5, z: 0 }, 0.8, null, 'grass');
+
+    // Zones de sol (x0, x1, z0, z1). Le départ (0, 0) est sur l'asphalte.
+    this.#addSurfaceZone('asphalt', -20, 35, -125, 15);
+    this.#addSurfaceZone('dirt', -70, -25, -125, 15);
+    this.#addSurfaceZone('mud', 40, 80, -90, -20);
 
     const concrete = new THREE.MeshStandardMaterial({ color: 0x9a9a92, roughness: 0.9 });
     // Tremplins (montent vers -Z, donc tout droit depuis le départ)
@@ -109,6 +120,20 @@ export class Game {
         this.#addCrate(0.9, { x: -2.5 + col * 0.95, y: 0.45 + row * 0.92, z: -110 }, null);
       }
     }
+  }
+
+  // Dalle de 2 cm posée sur le sol, avec son type de surface (x0 < x1, z0 < z1).
+  #addSurfaceZone(surface, x0, x1, z0, z1) {
+    const half = { x: (x1 - x0) / 2, y: 0.01, z: (z1 - z0) / 2 };
+    const pos = { x: (x0 + x1) / 2, y: 0.01, z: (z0 + z1) / 2 };
+    const mesh = new THREE.Mesh(
+      new THREE.BoxGeometry(half.x * 2, half.y * 2, half.z * 2),
+      new THREE.MeshStandardMaterial({ color: SURFACES[surface].color, roughness: 0.95 })
+    );
+    mesh.position.set(pos.x, pos.y, pos.z);
+    mesh.receiveShadow = true;
+    this.scene.add(mesh);
+    this.physics.addFixedBox(half, pos, 0.8, null, surface);
   }
 
   #addStaticBox(half, position, euler, material) {
@@ -145,11 +170,19 @@ export class Game {
 
   // --- Boucle ----------------------------------------------------------------
 
-  // Ordre : entrées → véhicule → physique.
+  // Ordre : entrées → actions → véhicule → physique.
   #fixedUpdate(dt) {
     const input = this.input.update();
-    if (this.input.consume(CONFIG.keys.reset)) this.car.reset();
-    if (this.input.consume(CONFIG.keys.spawnCrate)) this.#spawnCrateAboveCar();
+    const k = CONFIG.keys;
+    const gb = this.car.gearbox;
+    if (this.input.consume(k.reset)) this.car.reset();
+    if (this.input.consume(k.spawnCrate)) this.#spawnCrateAboveCar();
+    // Palettes : passer un rapport bascule la boîte en manuel (séquentielle).
+    if (this.input.consume(k.shiftUp)) { gb.auto = false; gb.shiftUp(); }
+    if (this.input.consume(k.shiftDown)) { gb.auto = false; gb.shiftDown(); }
+    if (this.input.consume(k.gearboxMode)) gb.auto = !gb.auto;
+    if (this.input.consume(k.prep)) this.car.cyclePrep();
+    if (this.input.consume(k.sound)) this.sound.toggle();
     this.car.update(dt, input);
     this.physics.step();
   }
@@ -166,11 +199,22 @@ export class Game {
     this.sun.target.position.copy(p);
     this.sun.position.copy(p).add(SUN_OFFSET);
 
+    const gb = this.car.gearbox;
+    const surface = [...new Set(this.car.surfaces)].map((key) => SURFACES[key].label).join(' / ');
+    this.sound.update({ rpm: gb.rpm, load: gb.load, limiter: gb.limiter });
+    this.hud.update({
+      gear: gb.label, speedKmh: speed * 3.6, rpm: gb.rpm, shiftRpm: gb.engine.shiftRpm,
+      limiter: gb.engine.limiter, auto: gb.auto, prep: this.car.prep.name, surface, sound: this.sound.enabled,
+    });
+
     this.debug.update(frameDt, {
       'Pas physiques/frame': this.loop.stepsLastFrame,
       'Corps physiques': this.physics.bodyCount,
       'Vitesse (km/h)': (speed * 3.6).toFixed(1),
+      'Rapport / régime': `${gb.label} / ${gb.rpm.toFixed(0)} tr/min${gb.limiter ? ' (rupteur)' : ''}`,
+      'Couple moteur (N·m)': gb.torque.toFixed(0),
       'Force moteur (N)': this.car.engineForce.toFixed(0),
+      'Sol': surface,
       'Braquage (°)': THREE.MathUtils.radToDeg(this.car.steer).toFixed(1),
       'Roues au sol': this.car.wheelsInContact(),
       'Manette': this.input.state.gamepad ? 'oui' : 'non',
