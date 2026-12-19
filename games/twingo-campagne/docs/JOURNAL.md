@@ -2,6 +2,11 @@
 
 > Ajouter les nouvelles entrées EN HAUT. 3 à 5 lignes max par session.
 
+## 2026-12-19 (6)
+- Demande : passer à la phase 2. Phase 1 close (sans retour détaillé sur boîte/prépas/sols/son).
+- Carte 1 km² dans `src/world/` (non testée) : terrain heightfield 2 m (2.1), départementale + 4 chemins + boue (2.2), 5 champs blé/maïs avec vent (2.3), 3 parcelles de vignes (2.4).
+- Ancienne piste de test remplacée par une cour de départ (tremplin + caisses). Nouveau sol « champ ». Auto-test du collider heightfield. Décisions D-014, D-015.
+
 ## 2026-12-19 (5)
 - Demande : avancer de 3-4 étapes d'un coup. Faits (non testés) : 1.6 boîte de vitesses (`physics/gearbox.js`), 1.7 préparations 58 / 75 / ~110 ch (touche P), 1.5 sols (`physics/surfaces.js` + zones sur la piste de test).
 - 6.1 son moteur synthétisé (`audio/engine-sound.js`), HUD minimal (`ui/hud.js`).

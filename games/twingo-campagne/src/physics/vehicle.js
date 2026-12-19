@@ -14,6 +14,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 const AIR_DENSITY = 1.225; // kg/m³ (niveau de la mer, 15 °C)
 const G = 9.81;
 const _fwd = new THREE.Vector3();
+const _p = new THREE.Vector3();
 const _q = new THREE.Quaternion();
 
 const TYRE_MAT = new THREE.MeshStandardMaterial({ color: 0x1b1b1b, roughness: 0.95 });
@@ -137,14 +138,24 @@ export class Vehicle {
     this.steer = 0;
   }
 
-  // Sol sous chaque roue (contact du pas précédent). Si l'API Rapier ne fournit pas
-  // wheelGroundObject, on reste sur le sol par défaut.
+  // Sol sous chaque roue (contact du pas précédent). Collider typé → son sol ; terrain → carte des sols
+  // au point de la roue. Si Rapier ne donne pas le collider touché (wheelGroundObject absent ou null),
+  // on lit directement la carte du terrain. Roue en l'air : on garde le dernier sol.
   #updateSurfaces() {
     const c = this.controller;
     const canRead = typeof c.wheelGroundObject === 'function';
-    this.wheels.forEach((_, i) => {
-      const collider = canRead && c.wheelIsInContact(i) ? c.wheelGroundObject(i) : null;
-      this.surfaces[i] = this.physics.surfaceOf(collider) ?? DEFAULT_SURFACE;
+    const t = this.body.translation();
+    const r = this.body.rotation();
+    _q.set(r.x, r.y, r.z, r.w);
+    this.wheels.forEach((w, i) => {
+      if (!c.wheelIsInContact(i)) return;
+      _p.set(w.conn.x, w.conn.y, w.conn.z).applyQuaternion(_q);
+      const x = t.x + _p.x;
+      const z = t.z + _p.z;
+      const collider = canRead ? c.wheelGroundObject(i) : null;
+      let surface = this.physics.surfaceOf(collider, x, z);
+      if (surface === null && !collider) surface = this.physics.groundSurfaceAt?.(x, z) ?? null;
+      this.surfaces[i] = surface ?? DEFAULT_SURFACE;
     });
   }
 

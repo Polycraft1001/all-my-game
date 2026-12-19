@@ -12,8 +12,9 @@ export class PhysicsWorld {
   constructor(gravity) {
     this.RAPIER = RAPIER;
     this.world = new RAPIER.World(gravity);
-    this.links = [];          // { body, mesh, prevPos, currPos, prevRot, currRot }
-    this.surfaces = new Map(); // handle de collider → type de sol (clé de SURFACES)
+    this.links = [];           // { body, mesh, prevPos, currPos, prevRot, currRot }
+    this.surfaces = new Map(); // handle de collider → type de sol (clé de SURFACES) ou fonction (x, z) → type
+    this.groundSurfaceAt = null; // carte des sols du terrain (secours si le collider touché est inconnu)
   }
 
   setTimestep(dt) {
@@ -33,9 +34,43 @@ export class PhysicsWorld {
     return body;
   }
 
-  // Type de sol d'un collider (ou null si inconnu / pas de collider).
-  surfaceOf(collider) {
-    return collider ? this.surfaces.get(collider.handle) ?? null : null;
+  // Terrain : heights = Float32Array de (nrows + 1) × (ncols + 1) valeurs, scale = taille totale { x, y, z }.
+  // Le heightfield est centré sur l'origine.
+  addHeightfield(nrows, ncols, heights, scale, friction = 0.8) {
+    const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
+    const collider = this.world.createCollider(
+      RAPIER.ColliderDesc.heightfield(nrows, ncols, heights, scale).setFriction(friction), body
+    );
+    return { body, collider };
+  }
+
+  // Sol décrit par une fonction (x, z) → type (terrain = un seul collider pour toute la carte).
+  setSurfaceMap(collider, surfaceAt) {
+    this.surfaces.set(collider.handle, surfaceAt);
+    this.groundSurfaceAt = surfaceAt;
+  }
+
+  // Type de sol d'un collider au point (x, z), ou null si inconnu / pas de collider.
+  surfaceOf(collider, x = 0, z = 0) {
+    const s = collider ? this.surfaces.get(collider.handle) : undefined;
+    if (typeof s === 'function') return s(x, z);
+    return s ?? null;
+  }
+
+  // Distance du premier collider sous (x, y, z) (rayon vertical), ou null.
+  castDown(x, y, z, maxDist = 500) {
+    try {
+      const hit = this.world.castRay(new RAPIER.Ray({ x, y, z }, { x: 0, y: -1, z: 0 }), maxDist, true);
+      return hit ? (hit.timeOfImpact ?? hit.toi ?? null) : null;
+    } catch (e) {
+      console.warn('[physique] castRay indisponible :', e);
+      return null;
+    }
+  }
+
+  removeBody(body) {
+    for (let k = 0; k < body.numColliders(); k++) this.surfaces.delete(body.collider(k).handle);
+    this.world.removeRigidBody(body);
   }
 
   // rotation : quaternion { x, y, z, w } (un THREE.Quaternion convient).

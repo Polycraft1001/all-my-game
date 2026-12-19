@@ -53,7 +53,17 @@ Raison : sensation réaliste (reprises en 1re/2e, coupure au passage, rupteur) a
 ## D-012 — Types de sol par collider (2026-12-19)
 Décision : chaque collider fixe peut porter un type de sol (Map handle → type dans `PhysicsWorld`). Le véhicule lit le collider touché par chaque roue avec `controller.wheelGroundObject(i)` et module `frictionSlip`, la raideur latérale et la résistance au roulement. Collider inconnu = asphalte.
 À vérifier : présence de `wheelGroundObject` dans Rapier 0.19.3 (le code teste son existence ; sinon tout reste « asphalte »). Avec le terrain heightmap (2.1), un seul collider → il faudra une carte de sols (texture/grille) au lieu d'un type par collider.
+Mise à jour (D-014) : un collider peut aussi porter une fonction `(x, z) → type` ; sans collider lisible, on lit la carte du terrain.
 
 ## D-013 — Son moteur synthétisé d'abord (2026-12-19)
 Décision : son moteur généré en Web Audio (oscillateurs à la fréquence d'allumage + saturation + filtre + bruit), aucun fichier.
 Raison : aucune question de licence, réagit déjà au régime, à la charge et au rupteur. Des samples enregistrés (sous licence notée dans ASSETS.md) pourront le remplacer ou s'y mélanger plus tard.
+
+## D-014 — Terrain : une grille unique, carte procédurale décrite par des données (2026-12-19)
+Décision : carte 1000 × 1000 m, grille de 2 m (501 × 501 sommets) calculée au chargement à partir de `world/layout.js` (bruit déterministe + routes/chemins en splines + zones). La même grille donne le mesh, le collider `ColliderDesc.heightfield` et la carte des sols (`surfaceAt`). Le terrain enregistre une fonction de sol sur son collider ; le véhicule l'interroge au point de chaque roue.
+Raison : un seul endroit à modifier (layout.js), aucun fichier de heightmap à charger ni à licencier, collider et visuel toujours identiques.
+À vérifier : ordre des hauteurs attendu par Rapier (hypothèse : colonne-majeure, lignes = Z). `Terrain.validateCollider()` compare des rayons verticaux à `heightAt` ; si l'écart dépasse 0,3 m, il essaie la grille transposée et garde la meilleure. Résultat affiché en console et dans le debug (« Terrain »).
+
+## D-015 — Végétation : instancing + textures canvas, sans collision pour l'instant (2026-12-19)
+Décision : blé/maïs = deux quads croisés instanciés (1 InstancedMesh par champ, normales vers le haut, alphaTest + alphaToCoverage), vent par `onBeforeCompile` (vague qui traverse le champ). Vignes = InstancedMesh pour piquets, fils, ceps, feuillage (icosaèdres aplatis). Textures route/chemin/cultures dessinées en canvas.
+Raison : quelques draw calls pour ~100 k plantes, aucun asset externe (pas de licence à gérer). Les collisions et l'écrasement arrivent avec la destruction (phase 4) pour ne pas bloquer la voiture sur des milliers de piquets fixes.

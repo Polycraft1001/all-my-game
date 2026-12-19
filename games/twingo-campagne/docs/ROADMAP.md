@@ -14,25 +14,27 @@ Chaque phase a un **critère de fin** : on ne passe pas à la suivante tant qu'i
 
 **Critère de fin :** une boîte tombe sur un sol physique, 60 FPS stables, aucune erreur console.
 
-## Phase 1 — Conduite (le cœur du jeu)
+## Phase 1 — Conduite (le cœur du jeu) ✅
 - [x] 1.1 Véhicule physique avec `DynamicRayCastVehicleController` (4 roues, suspensions) — validé au ressenti
 - [x] 1.2 Contrôles clavier (ZQSD/flèches, frein à main) + manette (Gamepad API) — clavier OK, manette non confirmée
 - [x] 1.3 Caméra poursuite fluide, caméra capot
-  - [~] 1.3b Sensation de vitesse : FOV dynamique, recul à l'accélération, vibrations — écrit, non testé
+  - [x] 1.3b Sensation de vitesse : FOV dynamique, recul à l'accélération, vibrations
 - [x] 1.4 Réglages Twingo : traction, ~820 kg, 58 ch — validé au ressenti
-- [~] 1.5 Surfaces : asphalte / terre / herbe / boue avec adhérence différente — écrit, non testé
-- [~] 1.6 Boîte de vitesses (régime, courbe de couple, rapports, rupteur, auto/manuelle) — écrit, non testé
-- [~] 1.7 Préparations moteur au choix : origine 58 ch, 16V 75 ch, prépa fictive [estim] — écrit, non testé
+- [x] 1.5 Surfaces : asphalte / terre / herbe / boue (+ champ en phase 2)
+- [x] 1.6 Boîte de vitesses (régime, courbe de couple, rapports, rupteur, auto/manuelle)
+- [x] 1.7 Préparations moteur au choix : origine 58 ch, 16V 75 ch, prépa fictive [estim]
+
+Note : 1.3b, 1.5-1.7 clos à la demande de l'utilisateur (« passe à la phase 2 ») sans retour détaillé.
 
 **Critère de fin :** sur un terrain plat avec des bosses, la conduite est crédible (glisse, transfert de masse, freinage).
 
 ## Phase 2 — Le monde : campagne
-- [ ] 2.1 Terrain par heightmap (collines douces) + collider physique
-- [ ] 2.2 Route départementale + chemins de terre
-- [ ] 2.3 Champs de blé / maïs (instancing, herbe animée par le vent)
-- [ ] 2.4 Vignes en rangs avec piquets et fils (InstancedMesh)
+- [~] 2.1 Terrain par heightmap (collines douces) + collider physique — écrit, non testé
+- [~] 2.2 Route départementale + chemins de terre — écrit, non testé
+- [~] 2.3 Champs de blé / maïs (instancing, herbe animée par le vent) — écrit, non testé (herbe des prés : plus tard)
+- [~] 2.4 Vignes en rangs avec piquets et fils (InstancedMesh) — écrit, non testé
 - [ ] 2.5 Ferme, clôtures, ballots de paille, arbres, panneaux
-- [ ] 2.6 Ciel (HDRI), brouillard, lumière de fin d'après-midi
+- [ ] 2.6 Ciel (HDRI), brouillard, lumière de fin d'après-midi — brouillard réglé à 150-750 m, reste le ciel
 - [ ] 2.7 Performance : LOD, frustum culling, budget draw calls
 
 **Critère de fin :** une carte d'environ 1 km² jouable à 60 FPS sur un PC moyen.
@@ -51,7 +53,7 @@ Chaque phase a un **critère de fin** : on ne passe pas à la suivante tant qu'i
 - [ ] 4.1 Objets destructibles : piquets de vigne, clôtures, ballots, poubelles
 - [ ] 4.2 Bonbonnes de gaz : explosion (onde de choc = impulsion radiale), feu, fumée
 - [ ] 4.3 Système de particules (débris, terre, paille, étincelles)
-- [ ] 4.4 Poussière derrière les roues, traces de pneus, ornières dans la boue
+- [ ] 4.4 Poussière derrière les roues, traces de pneus, ornières dans la boue, cultures écrasées
 - [ ] 4.5 Score de chaos (dégâts causés, sauts, dérapages)
 
 **Critère de fin :** un passage dans une vigne avec explosion donne un effet spectaculaire sans chute de FPS.

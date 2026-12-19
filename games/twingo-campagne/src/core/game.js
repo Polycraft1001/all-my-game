@@ -1,4 +1,4 @@
-// Classe Game : renderer, scène, physique, boucle. Contient la piste de test (remplacée en phase 2).
+// Classe Game : renderer, scène, physique, boucle. Le monde (carte de campagne) est dans src/world/.
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { FixedStepLoop } from './loop.js';
@@ -11,6 +11,8 @@ import { SURFACES } from '../physics/surfaces.js';
 import { TWINGO } from '../vehicles/twingo.js';
 import { EngineSound } from '../audio/engine-sound.js';
 import { Hud } from '../ui/hud.js';
+import { Countryside } from '../world/countryside.js';
+import { MAP } from '../world/layout.js';
 
 const SUN_OFFSET = new THREE.Vector3(30, 40, 20);
 
@@ -24,12 +26,15 @@ export class Game {
     this.physics = physics;
     this.physics.setTimestep(CONFIG.physics.fixedDt);
     this.crateCount = 0;
+    this.time = 0; // s depuis le démarrage (vent dans les cultures)
 
     this.#createRenderer(container);
     this.#createScene();
-    this.#createTestTrack();
+    // Le monde d'abord : le terrain vérifie son collider avant l'arrivée des corps dynamiques.
+    this.world = new Countryside(this.scene, physics);
+    this.#createPlayground();
 
-    this.car = new Vehicle(physics, TWINGO, CONFIG.vehicleSpawn);
+    this.car = new Vehicle(physics, TWINGO, this.world.spawn);
     this.scene.add(this.car.mesh);
     this.input = new Input();
     this.cameraRig = new CameraRig(this.camera);
@@ -65,18 +70,19 @@ export class Game {
   }
 
   #createScene() {
+    const R = CONFIG.render;
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0xa8c8e8);
-    scene.fog = new THREE.Fog(0xa8c8e8, 50, 300);
+    scene.fog = new THREE.Fog(0xa8c8e8, R.fogNear, R.fogFar);
 
-    this.camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+    this.camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, R.viewDistance);
 
     // Lumière : ciel + soleil de fin d'après-midi. Le soleil suit la voiture (ombres toujours nettes).
     scene.add(new THREE.HemisphereLight(0xdfefff, 0x6b5a3a, 0.8));
     const sun = new THREE.DirectionalLight(0xffe2b0, 2.0);
     sun.position.copy(SUN_OFFSET);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(CONFIG.render.shadowMapSize, CONFIG.render.shadowMapSize);
+    sun.shadow.mapSize.set(R.shadowMapSize, R.shadowMapSize);
     Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30 });
     scene.add(sun, sun.target);
     this.sun = sun;
@@ -84,56 +90,22 @@ export class Game {
     this.scene = scene;
   }
 
-  // Piste de test : herbe partout, dalle d'asphalte (départ + modules), zone de terre, zone de boue,
-  // tremplins, dos-d'âne, dévers, mur de caisses.
-  #createTestTrack() {
-    const size = CONFIG.test.groundSize;
-    const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(size, size),
-      new THREE.MeshStandardMaterial({ color: SURFACES.grass.color, roughness: 1 })
-    );
-    ground.rotation.x = -Math.PI / 2;
-    ground.receiveShadow = true;
-    this.scene.add(ground);
-    this.physics.addFixedBox({ x: size / 2, y: 0.5, z: size / 2 }, { x: 0, y: -0.5, z: 0 }, 0.8, null, 'grass');
-
-    // Zones de sol (x0, x1, z0, z1). Le départ (0, 0) est sur l'asphalte.
-    this.#addSurfaceZone('asphalt', -20, 35, -125, 15);
-    this.#addSurfaceZone('dirt', -70, -25, -125, 15);
-    this.#addSurfaceZone('mud', 40, 80, -90, -20);
-
+  // Aire de jeu dans la cour de départ : tremplin + mur de caisses (repris de l'ancienne piste de test).
+  #createPlayground() {
+    const pg = MAP.playground;
+    const T = this.world.terrain;
     const concrete = new THREE.MeshStandardMaterial({ color: 0x9a9a92, roughness: 0.9 });
-    // Tremplins (montent vers -Z, donc tout droit depuis le départ)
-    this.#addStaticBox({ x: 2.5, y: 0.1, z: 6 }, { x: 0, y: 0, z: -40 }, new THREE.Euler(0.18, 0, 0), concrete);
-    this.#addStaticBox({ x: 2.5, y: 0.1, z: 5 }, { x: 12, y: 0, z: -75 }, new THREE.Euler(0.28, 0, 0), concrete);
-    // Dos-d'âne (8 bosses de 16 cm)
-    for (let i = 0; i < 8; i++) {
-      this.#addStaticBox({ x: 3, y: 0.08, z: 0.3 }, { x: -12, y: 0, z: -15 - i * 6 }, null, concrete);
-    }
-    // Dévers (pente latérale)
-    this.#addStaticBox({ x: 4, y: 0.1, z: 10 }, { x: 25, y: 0, z: -20 }, new THREE.Euler(0, 0, 0.15), concrete);
+    // Tremplin qui monte vers -Z (tout droit depuis le départ)
+    const ramp = { x: pg.ramp.x, y: T.heightAt(pg.ramp.x, pg.ramp.z), z: pg.ramp.z };
+    this.#addStaticBox({ x: 2.5, y: 0.1, z: 6 }, ramp, new THREE.Euler(0.18, 0, 0), concrete);
 
-    // Mur de caisses à défoncer
     this.crateMaterial = new THREE.MeshStandardMaterial({ color: 0x9a6b3c, roughness: 0.9 });
+    const y0 = T.heightAt(pg.crates.x, pg.crates.z);
     for (let row = 0; row < 4; row++) {
-      for (let col = 0; col < 6; col++) {
-        this.#addCrate(0.9, { x: -2.5 + col * 0.95, y: 0.45 + row * 0.92, z: -110 }, null);
+      for (let col = 0; col < 5; col++) {
+        this.#addCrate(0.9, { x: pg.crates.x - 1.9 + col * 0.95, y: y0 + 0.45 + row * 0.92, z: pg.crates.z }, null);
       }
     }
-  }
-
-  // Dalle de 2 cm posée sur le sol, avec son type de surface (x0 < x1, z0 < z1).
-  #addSurfaceZone(surface, x0, x1, z0, z1) {
-    const half = { x: (x1 - x0) / 2, y: 0.01, z: (z1 - z0) / 2 };
-    const pos = { x: (x0 + x1) / 2, y: 0.01, z: (z0 + z1) / 2 };
-    const mesh = new THREE.Mesh(
-      new THREE.BoxGeometry(half.x * 2, half.y * 2, half.z * 2),
-      new THREE.MeshStandardMaterial({ color: SURFACES[surface].color, roughness: 0.95 })
-    );
-    mesh.position.set(pos.x, pos.y, pos.z);
-    mesh.receiveShadow = true;
-    this.scene.add(mesh);
-    this.physics.addFixedBox(half, pos, 0.8, null, surface);
   }
 
   #addStaticBox(half, position, euler, material) {
@@ -188,8 +160,10 @@ export class Game {
   }
 
   #render(frameDt, alpha) {
+    this.time += frameDt;
     this.physics.syncMeshes(alpha);
     this.car.updateVisuals(frameDt);
+    this.world.update(this.time);
 
     if (this.input.consume(CONFIG.keys.camera)) this.cameraRig.toggle();
     const speed = this.car.forwardSpeed();
@@ -219,7 +193,10 @@ export class Game {
       'Roues au sol': this.car.wheelsInContact(),
       'Manette': this.input.state.gamepad ? 'oui' : 'non',
       'Position (m)': `${p.x.toFixed(1)}, ${p.y.toFixed(2)}, ${p.z.toFixed(1)}`,
+      'Terrain (collider)': this.world.terrain.colliderStatus,
+      'Monde': `${this.world.buildMs.toFixed(0)} ms · ${this.world.instanceCount} instances`,
       'Appels de dessin': this.renderer.info.render.calls,
+      'Triangles': this.renderer.info.render.triangles,
     });
 
     this.renderer.render(this.scene, this.camera);

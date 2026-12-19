@@ -1,4 +1,5 @@
 // Constantes globales du jeu. Unités SI (m, kg, s).
+// La carte (relief, routes, champs, vignes, point de départ) est dans src/world/layout.js.
 export const CONFIG = {
   physics: {
     fixedDt: 1 / 60,      // pas de simulation fixe (s)
@@ -8,6 +9,9 @@ export const CONFIG = {
   render: {
     maxPixelRatio: 2,
     shadowMapSize: 2048,
+    viewDistance: 1500,   // m, plan lointain de la caméra
+    fogNear: 150,         // m, début du brouillard
+    fogFar: 750,          // m, brouillard total
   },
   debug: {
     toggleKey: 'KeyI',    // KeyboardEvent.code
@@ -25,10 +29,8 @@ export const CONFIG = {
     prep: 'KeyP',         // préparation moteur suivante
     sound: 'KeyN',        // son moteur on/off
   },
-  vehicleSpawn: { position: { x: 0, y: 1.2, z: 0 }, yaw: 0 }, // yaw 0 = face à -Z
-  // Piste de test des phases 0-1 (remplacée par le terrain en phase 2)
+  // Caisses de l'aire de jeu (cour de départ) et de la touche R
   test: {
-    groundSize: 500,      // m
     maxCrates: 200,
     crateDensity: 60,     // kg/m³ apparents : caisse en bois vide — estimation
   },
