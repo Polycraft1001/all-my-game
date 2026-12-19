@@ -4,6 +4,7 @@
 // - FOV qui s'élargit avec la vitesse ;
 // - la caméra recule quand on accélère et se rapproche quand on freine ;
 // - légères vibrations qui augmentent avec la vitesse.
+// La caméra de poursuite reste au-dessus du relief (option groundAt(x, z) → hauteur du sol).
 import * as THREE from 'three';
 
 const _fwd = new THREE.Vector3();
@@ -18,7 +19,8 @@ const DEFAULTS = {
   lookHeight: 0.9,       // point visé au-dessus du centre de la voiture
   posStiffness: 6,       // plus grand = caméra plus « collée »
   yawStiffness: 4,       // vitesse à laquelle la caméra se replace derrière
-  minY: 0.4,             // ne pas passer sous le sol (sol plat pour l'instant)
+  groundClearance: 0.6,  // m minimum entre la caméra et le sol sous elle
+  groundAt: null,        // (x, z) => hauteur du sol (m). null = sol plat à y = 0
   hoodOffset: new THREE.Vector3(0, 0.55, -1.15), // repère châssis
 
   // Sensation de vitesse
@@ -49,6 +51,12 @@ export class CameraRig {
   toggle() {
     this.mode = this.mode === 'chase' ? 'hood' : 'chase';
     this.snap = true;
+  }
+
+  // Hauteur minimale autorisée pour la caméra en (x, z).
+  #floor(x, z) {
+    const g = this.o.groundAt ? this.o.groundAt(x, z) : 0;
+    return (Number.isFinite(g) ? g : 0) + this.o.groundClearance;
   }
 
   // target : Object3D de la voiture (déjà interpolé). speed : m/s.
@@ -97,10 +105,13 @@ export class CameraRig {
     const pull = THREE.MathUtils.clamp(this.accel * o.accelPull, -o.accelMaxPull, o.accelMaxPull);
     const dist = o.distance + sp * o.distancePerSpeed + pull;
     _desired.set(Math.sin(this.yaw) * dist, o.height, Math.cos(this.yaw) * dist).add(target.position);
-    _desired.y = Math.max(_desired.y, o.minY);
+    // Plancher relatif au relief (avant : y >= 0,4 m absolu → caméra très haut dans les creux).
+    _desired.y = Math.max(_desired.y, this.#floor(_desired.x, _desired.z));
 
     if (this.snap) this.basePos.copy(_desired);
     else this.basePos.lerp(_desired, 1 - Math.exp(-o.posStiffness * dt));
+    // Le lissage peut couper une bosse : on revérifie le sol sous la position finale.
+    this.basePos.y = Math.max(this.basePos.y, this.#floor(this.basePos.x, this.basePos.z));
     this.snap = false;
 
     cam.position.copy(this.basePos).addScaledVector(_shake, o.shake);
