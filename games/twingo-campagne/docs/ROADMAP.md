@@ -29,23 +29,23 @@ Note : 1.3b, 1.5-1.7 clos à la demande de l'utilisateur (« passe à la phase 2
 **Critère de fin :** sur un terrain plat avec des bosses, la conduite est crédible (glisse, transfert de masse, freinage).
 
 ## Phase 2 — Le monde : campagne
-- [~] 2.1 Terrain par heightmap (collines douces) + collider physique — écrit, non testé
-- [~] 2.2 Route départementale + chemins de terre — écrit, non testé
-- [~] 2.3 Champs de blé / maïs (instancing, herbe animée par le vent) — écrit, non testé (herbe des prés : plus tard)
-- [~] 2.4 Vignes en rangs avec piquets et fils (InstancedMesh) — écrit, non testé
+- [~] 2.1 Terrain par heightmap (collines douces) + collider physique — écrit, essayé rapidement
+- [~] 2.2 Route départementale + chemins de terre — écrit, essayé rapidement
+- [~] 2.3 Champs de blé / maïs (instancing, herbe animée par le vent) — écrit (herbe des prés : plus tard)
+- [~] 2.4 Vignes en rangs avec piquets et fils (InstancedMesh) — écrit
 - [ ] 2.5 Ferme, clôtures, ballots de paille, arbres, panneaux
-- [ ] 2.6 Ciel (HDRI), brouillard, lumière de fin d'après-midi — brouillard réglé à 150-750 m, reste le ciel
+- [~] 2.6 Ciel procédural (dégradé, soleil, nuages) au lieu d'un HDRI (D-016), brouillard raccordé à l'horizon, soleil bas — écrit, non testé
 - [ ] 2.7 Performance : LOD, frustum culling, budget draw calls
 
 **Critère de fin :** une carte d'environ 1 km² jouable à 60 FPS sur un PC moyen.
 
 ## Phase 3 — Véhicules réalistes
-- [ ] 3.1 Import glTF de la Twingo (carrosserie + roues séparées)
-- [ ] 3.2 Import du C15 (réglages : propulsion/traction, masse, suspensions plus souples)
+- [~] 3.1 Twingo détaillée : modèle procédural en code (D-017) + roues séparées — écrit, non testé. Un glTF sous licence reste possible plus tard.
+- [ ] 3.2 C15 (modèle procédural ou glTF ; réglages : masse, suspensions plus souples)
 - [ ] 3.3 Sélection du véhicule
 - [ ] 3.4 Dégâts visuels : déformation de la carrosserie aux impacts
 - [ ] 3.5 Pièces détachables (pare-chocs, portières, rétros)
-- [ ] 3.6 Phares, feux stop, vitres qui se brisent
+- [~] 3.6 Phares, feux stop, vitres qui se brisent — feux stop au freinage faits (non testés)
 
 **Critère de fin :** les deux véhicules se conduisent différemment et s'abîment de façon crédible.
 
@@ -59,7 +59,7 @@ Note : 1.3b, 1.5-1.7 clos à la demande de l'utilisateur (« passe à la phase 2
 **Critère de fin :** un passage dans une vigne avec explosion donne un effet spectaculaire sans chute de FPS.
 
 ## Phase 5 — Rendu réaliste
-- [ ] 5.1 Matériaux PBR partout, tone mapping ACES, couleurs sRGB correctes
+- [~] 5.1 Matériaux PBR, tone mapping ACES, couleurs sRGB — ACES actif ; peinture vernie + reflets du ciel (envMap) sur la voiture
 - [ ] 5.2 Ombres en cascade (CSM)
 - [ ] 5.3 Post-process : SSAO, bloom (explosions), motion blur léger
 - [ ] 5.4 Réglages graphiques (bas / moyen / haut)

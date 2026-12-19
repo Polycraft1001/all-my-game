@@ -1,6 +1,8 @@
 // Véhicule générique : châssis Rapier + DynamicRayCastVehicleController (chaque roue = un rayon).
 // Repère châssis : avant = -Z, droite = +X, haut = +Y. Les réglages viennent de src/vehicles/*.js.
 // Ordre des roues : 0 avant gauche, 1 avant droite, 2 arrière gauche, 3 arrière droite.
+// Visuel : `visual = { buildBody(spec) → { group, setBrake? }, buildWheel(spec) → Object3D }` (optionnel,
+// sinon boîtes provisoires). Les modèles sont dans src/vehicles/*-model.js.
 //
 // Rappels sur le contrôleur Rapier (hérité de Bullet) :
 // - raideur et amortissement de suspension sont « par kg » (multipliés par la masse du châssis) ;
@@ -21,12 +23,14 @@ const TYRE_MAT = new THREE.MeshStandardMaterial({ color: 0x1b1b1b, roughness: 0.
 const RIM_MAT = new THREE.MeshStandardMaterial({ color: 0xb8b8b8, roughness: 0.4, metalness: 0.8 });
 
 export class Vehicle {
-  constructor(physics, spec, { position, yaw = 0 }) {
+  constructor(physics, spec, { position, yaw = 0 }, visual = {}) {
     this.physics = physics;
     this.spec = spec;
+    this.visual = visual;
     this.steer = 0;       // angle des roues avant (rad), + = vers la gauche
     this.engineForce = 0; // N, total aux roues motrices (affiché en debug)
     this.wheelSpin = 0;   // rad, rotation visuelle des roues
+    this.braking = false; // pédale de frein enfoncée (feux stop)
     this.prepIndex = 0;   // préparation moteur active (spec.preps)
     this.gearbox = new Gearbox(spec.preps[0]);
 
@@ -89,6 +93,7 @@ export class Vehicle {
       gb.engage(-1);
       if (v > -s.reverseMaxSpeed) pedal = input.brake;
     }
+    this.braking = brake > 0.05;
     const out = gb.update(dt, pedal, v, s.wheelRadius);
     this.engineForce = out.force;
     this.#updateSurfaces();
@@ -114,7 +119,7 @@ export class Vehicle {
     c.updateVehicle(dt);
   }
 
-  // À chaque frame (après physics.syncMeshes) : position, braquage et rotation des roues.
+  // À chaque frame (après physics.syncMeshes) : position, braquage et rotation des roues, feux stop.
   updateVisuals(frameDt) {
     this.wheelSpin += (this.forwardSpeed() * frameDt) / this.spec.wheelRadius;
     this.wheels.forEach((w, i) => {
@@ -123,6 +128,7 @@ export class Vehicle {
       w.pivot.rotation.y = w.front ? this.steer : 0;
       w.spin.rotation.x = -this.wheelSpin;
     });
+    this.setBrakeLights?.(this.braking);
   }
 
   // Remet la voiture sur ses roues, au même endroit, même cap.
@@ -229,40 +235,43 @@ export class Vehicle {
     });
   }
 
-  // Visuel provisoire (remplacé par le modèle glTF en phase 3).
+  // Carrosserie : modèle fourni (visual.buildBody) ou boîtes provisoires.
   #createMesh() {
+    if (this.visual.buildBody) {
+      const model = this.visual.buildBody(this.spec);
+      this.setBrakeLights = model.setBrake;
+      return model.group;
+    }
     const s = this.spec;
     const group = new THREE.Group();
     const paint = new THREE.MeshStandardMaterial({ color: s.color, roughness: 0.35, metalness: 0.3 });
     const glass = new THREE.MeshStandardMaterial({ color: 0x1e2a36, roughness: 0.1, metalness: 0.6 });
-    const lamp = new THREE.MeshStandardMaterial({ color: 0xffffee, emissive: 0x666655 });
     const add = (geo, mat, x, y, z) => {
       const m = new THREE.Mesh(geo, mat);
       m.position.set(x, y, z);
       m.castShadow = true;
-      m.receiveShadow = true;
       group.add(m);
     };
     const bh = s.body.half;
     const { half: ch, offset: co } = s.cabin;
     add(new THREE.BoxGeometry(bh.x * 2, bh.y * 2, bh.z * 2), paint, 0, 0, 0);
     add(new THREE.BoxGeometry(ch.x * 2, ch.y * 2, ch.z * 2), glass, co.x, co.y, co.z);
-    add(new THREE.BoxGeometry(ch.x * 2 + 0.04, 0.06, ch.z * 2 + 0.04), paint, co.x, co.y + ch.y, co.z);
-    for (const x of [-bh.x * 0.6, bh.x * 0.6]) {
-      add(new THREE.BoxGeometry(0.32, 0.14, 0.04), lamp, x, bh.y * 0.4, -bh.z - 0.01);
-    }
     return group;
   }
 
+  // pivot (braquage, axe Y) → spin (rotation de la roue, axe X) → modèle de roue.
   #createWheelMesh() {
-    const r = this.spec.wheelRadius;
-    const w = this.spec.wheelWidth;
-    const pivot = new THREE.Group(); // braquage (axe Y)
-    const spin = new THREE.Group();  // rotation de la roue (axe X)
-    const tyre = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, 20).rotateZ(Math.PI / 2), TYRE_MAT);
-    const rim = new THREE.Mesh(new THREE.BoxGeometry(w + 0.01, r * 1.1, 0.07), RIM_MAT); // repère visible
-    tyre.castShadow = true;
-    spin.add(tyre, rim);
+    const pivot = new THREE.Group();
+    const spin = new THREE.Group();
+    if (this.visual.buildWheel) {
+      spin.add(this.visual.buildWheel(this.spec));
+    } else {
+      const r = this.spec.wheelRadius;
+      const w = this.spec.wheelWidth;
+      const tyre = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, 20).rotateZ(Math.PI / 2), TYRE_MAT);
+      tyre.castShadow = true;
+      spin.add(tyre, new THREE.Mesh(new THREE.BoxGeometry(w + 0.01, r * 1.1, 0.07), RIM_MAT));
+    }
     pivot.add(spin);
     return { pivot, spin };
   }

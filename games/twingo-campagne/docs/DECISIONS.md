@@ -67,3 +67,14 @@ Raison : un seul endroit à modifier (layout.js), aucun fichier de heightmap à 
 ## D-015 — Végétation : instancing + textures canvas, sans collision pour l'instant (2026-12-19)
 Décision : blé/maïs = deux quads croisés instanciés (1 InstancedMesh par champ, normales vers le haut, alphaTest + alphaToCoverage), vent par `onBeforeCompile` (vague qui traverse le champ). Vignes = InstancedMesh pour piquets, fils, ceps, feuillage (icosaèdres aplatis). Textures route/chemin/cultures dessinées en canvas.
 Raison : quelques draw calls pour ~100 k plantes, aucun asset externe (pas de licence à gérer). Les collisions et l'écrasement arrivent avec la destruction (phase 4) pour ne pas bloquer la voiture sur des milliers de piquets fixes.
+
+## D-016 — Ciel procédural en shader plutôt qu'un HDRI (2026-12-19)
+Contexte : 2.6 prévoyait un HDRI ; il faudrait un fichier lourd (licence à noter) et son horizon ne raccorderait pas le brouillard.
+Décision : dôme (sphère 900 m qui suit la caméra) avec un shader : dégradé horizon → zénith, halo + disque solaire, nuages fbm animés. Couleurs sorties directement en sRGB, sans tone mapping, comme le brouillard de Three.js (appliqué après le tone mapping, couleur convertie en espace de sortie) → horizon = brouillard, pas de couture. Copie en linéaire cuite une fois en envMap (PMREM) pour les reflets ; appliquée seulement aux matériaux de la voiture (pas `scene.environment`, pour ne pas changer l'éclairage du terrain). Soleil (ciel + lumière) réglé dans `CONFIG.sky`.
+Raison : aucun asset, léger, réglable, raccord parfait avec le brouillard.
+À vérifier : absence de ligne visible entre le terrain lointain et le ciel (hypothèse sur la conversion de couleur du brouillard en 0.160).
+
+## D-017 — Twingo : modèle procédural en code avant un glTF (2026-12-19)
+Contexte : l'utilisateur veut un rendu plus réaliste tout de suite ; aucun modèle glTF de Twingo sous licence vérifiée n'est encore trouvé.
+Décision : `vehicles/twingo-model.js` construit la Twingo 1 en code : profils latéraux (s, y) extrudés avec arêtes arrondies (bas de caisse avec passages de roue + pavillon plus étroit), vitres posées sur les faces, détails (optiques, boucliers, feux, rétros, plaques). Le modèle lit empattement, voie et rayon de roue du spec. `Vehicle` reçoit le visuel par injection (`visual.buildBody / buildWheel`), donc un glTF pourra le remplacer sans toucher à la physique.
+Raison : zéro licence, silhouette reconnaissable, toujours aligné sur la physique. Limite : moins fin qu'un vrai modèle 3D (pas de courbes complexes ni d'intérieur).

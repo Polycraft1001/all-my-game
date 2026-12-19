@@ -9,12 +9,15 @@ import { PhysicsWorld } from '../physics/world.js';
 import { Vehicle } from '../physics/vehicle.js';
 import { SURFACES } from '../physics/surfaces.js';
 import { TWINGO } from '../vehicles/twingo.js';
+import { buildTwingoBody } from '../vehicles/twingo-model.js';
+import { buildWheel } from '../vehicles/wheel-model.js';
 import { EngineSound } from '../audio/engine-sound.js';
 import { Hud } from '../ui/hud.js';
 import { Countryside } from '../world/countryside.js';
+import { SkyDome } from '../world/sky.js';
 import { MAP } from '../world/layout.js';
 
-const SUN_OFFSET = new THREE.Vector3(30, 40, 20);
+const SUN_DISTANCE = 80; // m, position de la lumière directionnelle par rapport à la voiture
 
 export class Game {
   static async create(container) {
@@ -26,7 +29,7 @@ export class Game {
     this.physics = physics;
     this.physics.setTimestep(CONFIG.physics.fixedDt);
     this.crateCount = 0;
-    this.time = 0; // s depuis le démarrage (vent dans les cultures)
+    this.time = 0; // s depuis le démarrage (vent dans les cultures, nuages)
 
     this.#createRenderer(container);
     this.#createScene();
@@ -34,7 +37,12 @@ export class Game {
     this.world = new Countryside(this.scene, physics);
     this.#createPlayground();
 
-    this.car = new Vehicle(physics, TWINGO, this.world.spawn);
+    // Modèle visuel procédural (carrosserie + roues), avec les reflets du ciel.
+    const envMap = this.sky.envMap;
+    this.car = new Vehicle(physics, TWINGO, this.world.spawn, {
+      buildBody: (spec) => buildTwingoBody(spec, { envMap }),
+      buildWheel: (spec) => buildWheel(spec, { envMap }),
+    });
     this.scene.add(this.car.mesh);
     this.input = new Input();
     // La caméra de poursuite reste au-dessus du relief (et pas au-dessus de y = 0).
@@ -73,19 +81,27 @@ export class Game {
 
   #createScene() {
     const R = CONFIG.render;
+    const S = CONFIG.sky;
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xa8c8e8);
-    scene.fog = new THREE.Fog(0xa8c8e8, R.fogNear, R.fogFar);
+    // Brouillard = couleur de l'horizon du ciel : le lointain se fond dans le ciel.
+    scene.background = new THREE.Color(S.horizon);
+    scene.fog = new THREE.Fog(S.horizon, R.fogNear, R.fogFar);
+    this.sky = new SkyDome(this.renderer, S);
+    scene.add(this.sky.mesh);
 
     this.camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, R.viewDistance);
 
-    // Lumière : ciel + soleil de fin d'après-midi. Le soleil suit la voiture (ombres toujours nettes).
-    scene.add(new THREE.HemisphereLight(0xdfefff, 0x6b5a3a, 0.8));
-    const sun = new THREE.DirectionalLight(0xffe2b0, 2.0);
-    sun.position.copy(SUN_OFFSET);
+    // Lumière : ciel + soleil bas de fin d'après-midi (même direction que le soleil du ciel).
+    // Le soleil suit la voiture (ombres toujours nettes autour d'elle).
+    scene.add(new THREE.HemisphereLight(0xd6e6ff, 0x6b5a3a, 0.75));
+    const sun = new THREE.DirectionalLight(S.sun, 2.2);
+    this.sunOffset = this.sky.sunDirection.clone().multiplyScalar(SUN_DISTANCE);
+    sun.position.copy(this.sunOffset);
     sun.castShadow = true;
     sun.shadow.mapSize.set(R.shadowMapSize, R.shadowMapSize);
-    Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30 });
+    sun.shadow.bias = -0.0003;
+    sun.shadow.normalBias = 0.02;
+    Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, far: 200 });
     scene.add(sun, sun.target);
     this.sun = sun;
 
@@ -170,10 +186,11 @@ export class Game {
     if (this.input.consume(CONFIG.keys.camera)) this.cameraRig.toggle();
     const speed = this.car.forwardSpeed();
     this.cameraRig.update(frameDt, this.car.mesh, speed);
+    this.sky.update(this.camera.position, this.time);
 
     const p = this.car.mesh.position;
     this.sun.target.position.copy(p);
-    this.sun.position.copy(p).add(SUN_OFFSET);
+    this.sun.position.copy(p).add(this.sunOffset);
 
     const gb = this.car.gearbox;
     const surface = [...new Set(this.car.surfaces)].map((key) => SURFACES[key].label).join(' / ');

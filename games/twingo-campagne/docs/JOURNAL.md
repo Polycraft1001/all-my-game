@@ -2,6 +2,11 @@
 
 > Ajouter les nouvelles entrées EN HAUT. 3 à 5 lignes max par session.
 
+## 2026-12-19 (8)
+- Demande : « fais le visuel ». Passe visuelle (non testée) : Twingo 1 procédurale détaillée (`vehicles/twingo-model.js`), roues détaillées (`vehicles/wheel-model.js`), feux stop au freinage.
+- Ciel procédural avec nuages animés (`world/sky.js`), horizon raccordé au brouillard, envMap pour les reflets de la peinture vernie et des vitres.
+- Soleil bas de fin d'après-midi (`CONFIG.sky`). `Vehicle` accepte un visuel injecté (4e paramètre). Décisions D-016, D-017.
+
 ## 2026-12-19 (7)
 - Retour utilisateur sur la phase 2 : ça tourne, mais rendu jugé encore modeste ; caméra « vue du dessus ».
 - Cause : plancher caméra à y = 0,4 m absolu, alors que le relief descend sous 0 → caméra très haute dans les creux.
