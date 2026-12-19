@@ -13,11 +13,17 @@ export const CONFIG = {
     toggleKey: 'KeyI',    // KeyboardEvent.code
     startVisible: true,
   },
-  // Contenu de test de la phase 0 (sera retiré en phase 1/2)
+  // Touches d'action (KeyboardEvent.code). La conduite est dans core/input.js.
+  keys: {
+    reset: 'KeyT',        // remettre la voiture sur ses roues
+    camera: 'KeyC',       // poursuite ↔ capot
+    spawnCrate: 'KeyR',   // test : lâcher une caisse
+  },
+  vehicleSpawn: { position: { x: 0, y: 1.2, z: 0 }, yaw: 0 }, // yaw 0 = face à -Z
+  // Piste de test des phases 0-1 (remplacée par le terrain en phase 2)
   test: {
     groundSize: 500,      // m
-    spawnKey: 'KeyR',
     maxCrates: 200,
-    crateDensity: 300,    // kg/m³, bois léger — estimation
+    crateDensity: 60,     // kg/m³ apparents : caisse en bois vide — estimation
   },
 };

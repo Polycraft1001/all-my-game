@@ -30,3 +30,12 @@ Raison : API connue, contient `DynamicRayCastVehicleController` (présent depuis
 ## D-007 — Pas fixe + interpolation de rendu (2026-12-19)
 Décision : physique à 1/60 s via accumulateur (max 5 sous-pas/frame) ; meshes interpolés entre les 2 derniers états.
 Raison : simulation stable et identique quel que soit l'écran (60/120/144 Hz), sans saccades.
+
+## D-008 — Modèle de conduite : contrôleur raycast + forces « à la main » (2026-12-19)
+Décision : `DynamicRayCastVehicleController` de Rapier, essieu `+X` et rayon `-Y` (avant = -Z). Force moteur = min(force max, puissance × rendement / vitesse) tant qu'il n'y a pas de boîte (1.6). Traînée aéro et résistance au roulement appliquées par nous. Vitesse avant et rotation visuelle des roues calculées par nous (pas `currentVehicleSpeed`, dont l'axe avant par défaut est +X).
+Raison : modèle simple, stable et réglable ; valeurs physiques réelles (puissance, Cx, masse) donnent une vitesse max crédible.
+À vérifier : signe de l'essieu (si la voiture recule avec Z, passer l'essieu à `-X`).
+
+## D-009 — Clavier par `KeyboardEvent.code` (2026-12-19)
+Décision : lire la position physique des touches (`KeyW`, `KeyA`…) et non le caractère.
+Raison : ZQSD sur AZERTY et WASD sur QWERTY fonctionnent avec la même configuration.

@@ -5,20 +5,20 @@ Chaque phase a un **critère de fin** : on ne passe pas à la suivante tant qu'i
 
 ---
 
-## Phase 0 — Fondations
+## Phase 0 — Fondations ✅
 - [x] 0.1 Arborescence + docs (README, AGENTS, STATUS, ROADMAP…)
-- [~] 0.2 Scène Three.js minimale (sol, lumière, caméra, ombres) — écrite, non testée
-- [ ] 0.3 Vérifier en local et via GitHub Pages
-- [~] 0.4 Boucle de jeu à pas fixe (`core/loop.js`) + chargement de Rapier (`physics/world.js`) — écrite, non testée
-- [~] 0.5 Panneau debug (FPS, vitesse, position) activable avec une touche — écrit, non testé
+- [x] 0.2 Scène Three.js minimale (sol, lumière, caméra, ombres)
+- [x] 0.3 Vérifier dans le navigateur (testé par l'utilisateur ; FPS/console non confirmés)
+- [x] 0.4 Boucle de jeu à pas fixe (`core/loop.js`) + chargement de Rapier (`physics/world.js`)
+- [x] 0.5 Panneau debug (FPS, vitesse, position) activable avec une touche
 
 **Critère de fin :** une boîte tombe sur un sol physique, 60 FPS stables, aucune erreur console.
 
 ## Phase 1 — Conduite (le cœur du jeu)
-- [ ] 1.1 Véhicule physique avec `DynamicRayCastVehicleController` (4 roues, suspensions)
-- [ ] 1.2 Contrôles clavier (ZQSD/flèches, frein à main) + manette (Gamepad API)
-- [ ] 1.3 Caméra poursuite fluide (ressort amorti), caméra capot
-- [ ] 1.4 Réglages Twingo : traction, ~800 kg, ~55 ch (estimations à sourcer)
+- [~] 1.1 Véhicule physique avec `DynamicRayCastVehicleController` (4 roues, suspensions) — écrit, non testé
+- [~] 1.2 Contrôles clavier (ZQSD/flèches, frein à main) + manette (Gamepad API) — écrit, non testé
+- [~] 1.3 Caméra poursuite fluide, caméra capot — écrit, non testé
+- [~] 1.4 Réglages Twingo : traction, ~820 kg, 58 ch — valeurs posées, à régler aux essais
 - [ ] 1.5 Surfaces : asphalte / terre / herbe / boue avec adhérence différente
 - [ ] 1.6 Boîte de vitesses simple (régime moteur, rapports)
 

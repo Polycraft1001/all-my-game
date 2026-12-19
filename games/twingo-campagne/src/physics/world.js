@@ -19,11 +19,11 @@ export class PhysicsWorld {
     this.world.timestep = dt;
   }
 
-  // half = demi-dimensions { x, y, z } en mètres.
-  addFixedBox(half, position, friction = 0.8) {
-    const body = this.world.createRigidBody(
-      RAPIER.RigidBodyDesc.fixed().setTranslation(position.x, position.y, position.z)
-    );
+  // half = demi-dimensions { x, y, z } en mètres. rotation : quaternion { x, y, z, w } optionnel.
+  addFixedBox(half, position, friction = 0.8, rotation = null) {
+    const desc = RAPIER.RigidBodyDesc.fixed().setTranslation(position.x, position.y, position.z);
+    if (rotation) desc.setRotation({ x: rotation.x, y: rotation.y, z: rotation.z, w: rotation.w });
+    const body = this.world.createRigidBody(desc);
     this.world.createCollider(
       RAPIER.ColliderDesc.cuboid(half.x, half.y, half.z).setFriction(friction), body
     );
@@ -38,7 +38,7 @@ export class PhysicsWorld {
     this.world.createCollider(
       RAPIER.ColliderDesc.cuboid(half.x, half.y, half.z).setMass(mass).setFriction(friction), body
     );
-    this.#link(body, mesh);
+    this.link(body, mesh);
     return body;
   }
 
@@ -69,7 +69,8 @@ export class PhysicsWorld {
     return this.world.bodies.len();
   }
 
-  #link(body, mesh) {
+  // Associe un corps (créé ailleurs, ex. véhicule) à un mesh affiché et interpolé.
+  link(body, mesh) {
     const t = body.translation();
     const r = body.rotation();
     const link = {

@@ -1,9 +1,15 @@
-// Classe Game : renderer, scène, physique, boucle. Contenu actuel = scène de test phase 0.
+// Classe Game : renderer, scène, physique, boucle. Contient la piste de test (remplacée en phase 2).
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { FixedStepLoop } from './loop.js';
 import { DebugPanel } from './debug.js';
+import { Input } from './input.js';
+import { CameraRig } from './camera-rig.js';
 import { PhysicsWorld } from '../physics/world.js';
+import { Vehicle } from '../physics/vehicle.js';
+import { TWINGO } from '../vehicles/twingo.js';
+
+const SUN_OFFSET = new THREE.Vector3(30, 40, 20);
 
 export class Game {
   static async create(container) {
@@ -18,7 +24,12 @@ export class Game {
 
     this.#createRenderer(container);
     this.#createScene();
-    this.#createTestContent();
+    this.#createTestTrack();
+
+    this.car = new Vehicle(physics, TWINGO, CONFIG.vehicleSpawn);
+    this.scene.add(this.car.mesh);
+    this.input = new Input();
+    this.cameraRig = new CameraRig(this.camera);
 
     this.debug = new DebugPanel(CONFIG.debug);
     this.loop = new FixedStepLoop({
@@ -29,9 +40,6 @@ export class Game {
     });
 
     window.addEventListener('resize', () => this.#onResize());
-    window.addEventListener('keydown', (e) => {
-      if (e.code === CONFIG.test.spawnKey && !e.repeat) this.#spawnCrate();
-    });
   }
 
   start() {
@@ -57,24 +65,23 @@ export class Game {
     scene.fog = new THREE.Fog(0xa8c8e8, 50, 300);
 
     this.camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
-    this.camera.position.set(8, 5, 10);
 
-    // Lumière : ciel + soleil de fin d'après-midi
+    // Lumière : ciel + soleil de fin d'après-midi. Le soleil suit la voiture (ombres toujours nettes).
     scene.add(new THREE.HemisphereLight(0xdfefff, 0x6b5a3a, 0.8));
     const sun = new THREE.DirectionalLight(0xffe2b0, 2.0);
-    sun.position.set(30, 40, 20);
+    sun.position.copy(SUN_OFFSET);
     sun.castShadow = true;
     sun.shadow.mapSize.set(CONFIG.render.shadowMapSize, CONFIG.render.shadowMapSize);
     Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30 });
-    scene.add(sun);
+    scene.add(sun, sun.target);
+    this.sun = sun;
 
     this.scene = scene;
   }
 
-  #createTestContent() {
+  // Piste de test : sol plat, tremplins, dos-d'âne, dévers, mur de caisses.
+  #createTestTrack() {
     const size = CONFIG.test.groundSize;
-
-    // Sol : plan visuel + boîte physique fixe dont le dessus est à y = 0
     const ground = new THREE.Mesh(
       new THREE.PlaneGeometry(size, size),
       new THREE.MeshStandardMaterial({ color: 0x6f8f3a, roughness: 1 })
@@ -84,68 +91,89 @@ export class Game {
     this.scene.add(ground);
     this.physics.addFixedBox({ x: size / 2, y: 0.5, z: size / 2 }, { x: 0, y: -0.5, z: 0 });
 
-    // « Voiture » provisoire : boîte aux dimensions d'une Twingo 1 (3,43 × 1,63 × 1,42 m),
-    // 800 kg (estimation). Lâchée de 4 m, inclinée, pour vérifier chute + rebond.
-    const dims = { x: 1.63, y: 1.42, z: 3.43 };
-    const carMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(dims.x, dims.y, dims.z),
-      new THREE.MeshStandardMaterial({ color: 0xd8c63a, roughness: 0.4, metalness: 0.2 })
-    );
-    carMesh.castShadow = true;
-    carMesh.receiveShadow = true;
-    this.scene.add(carMesh);
-    this.carBody = this.physics.addDynamicBox(
-      carMesh,
-      { x: dims.x / 2, y: dims.y / 2, z: dims.z / 2 },
-      {
-        mass: 800,
-        position: { x: 0, y: 4, z: 0 },
-        rotation: new THREE.Quaternion().setFromEuler(new THREE.Euler(0.3, 0.5, 0.2)),
-      }
-    );
-    this.carMesh = carMesh;
+    const concrete = new THREE.MeshStandardMaterial({ color: 0x9a9a92, roughness: 0.9 });
+    // Tremplins (montent vers -Z, donc tout droit depuis le départ)
+    this.#addStaticBox({ x: 2.5, y: 0.1, z: 6 }, { x: 0, y: 0, z: -40 }, new THREE.Euler(0.18, 0, 0), concrete);
+    this.#addStaticBox({ x: 2.5, y: 0.1, z: 5 }, { x: 12, y: 0, z: -75 }, new THREE.Euler(0.28, 0, 0), concrete);
+    // Dos-d'âne (8 bosses de 16 cm)
+    for (let i = 0; i < 8; i++) {
+      this.#addStaticBox({ x: 3, y: 0.08, z: 0.3 }, { x: -12, y: 0, z: -15 - i * 6 }, null, concrete);
+    }
+    // Dévers (pente latérale)
+    this.#addStaticBox({ x: 4, y: 0.1, z: 10 }, { x: 25, y: 0, z: -20 }, new THREE.Euler(0, 0, 0.15), concrete);
 
+    // Mur de caisses à défoncer
     this.crateMaterial = new THREE.MeshStandardMaterial({ color: 0x9a6b3c, roughness: 0.9 });
+    for (let row = 0; row < 4; row++) {
+      for (let col = 0; col < 6; col++) {
+        this.#addCrate(0.9, { x: -2.5 + col * 0.95, y: 0.45 + row * 0.92, z: -110 }, null);
+      }
+    }
   }
 
-  // --- Contenu de test --------------------------------------------------------
+  #addStaticBox(half, position, euler, material) {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(half.x * 2, half.y * 2, half.z * 2), material);
+    mesh.position.set(position.x, position.y, position.z);
+    if (euler) mesh.quaternion.setFromEuler(euler);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    this.scene.add(mesh);
+    this.physics.addFixedBox(half, position, 0.8, euler ? mesh.quaternion : null);
+  }
 
-  #spawnCrate() {
+  // Caisse cubique d'arête s (m).
+  #addCrate(s, position, rotation) {
     if (this.crateCount >= CONFIG.test.maxCrates) return;
-    const s = 0.5 + Math.random() * 0.7; // arête en m
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(s, s, s), this.crateMaterial);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     this.scene.add(mesh);
-
-    const p = this.carMesh.position;
     this.physics.addDynamicBox(mesh, { x: s / 2, y: s / 2, z: s / 2 }, {
-      mass: s ** 3 * CONFIG.test.crateDensity,
-      position: { x: p.x + (Math.random() - 0.5) * 3, y: 8, z: p.z + (Math.random() - 0.5) * 3 },
-      rotation: new THREE.Quaternion().setFromEuler(
-        new THREE.Euler(Math.random() * 3, Math.random() * 3, Math.random() * 3)
-      ),
+      mass: s ** 3 * CONFIG.test.crateDensity, position, rotation,
     });
     this.crateCount++;
   }
 
+  #spawnCrateAboveCar() {
+    const p = this.car.mesh.position;
+    const rot = new THREE.Quaternion().setFromEuler(
+      new THREE.Euler(Math.random() * 3, Math.random() * 3, Math.random() * 3)
+    );
+    const pos = { x: p.x + (Math.random() - 0.5) * 3, y: p.y + 8, z: p.z + (Math.random() - 0.5) * 3 };
+    this.#addCrate(0.5 + Math.random() * 0.7, pos, rot);
+  }
+
   // --- Boucle ----------------------------------------------------------------
 
-  #fixedUpdate(_dt) {
-    // Plus tard : input → véhicule → physique → gameplay
+  // Ordre : entrées → véhicule → physique.
+  #fixedUpdate(dt) {
+    const input = this.input.update();
+    if (this.input.consume(CONFIG.keys.reset)) this.car.reset();
+    if (this.input.consume(CONFIG.keys.spawnCrate)) this.#spawnCrateAboveCar();
+    this.car.update(dt, input);
     this.physics.step();
   }
 
   #render(frameDt, alpha) {
     this.physics.syncMeshes(alpha);
-    this.camera.lookAt(this.carMesh.position);
+    this.car.updateVisuals(frameDt);
 
-    const v = this.carBody.linvel();
-    const p = this.carMesh.position;
+    if (this.input.consume(CONFIG.keys.camera)) this.cameraRig.toggle();
+    const speed = this.car.forwardSpeed();
+    this.cameraRig.update(frameDt, this.car.mesh, speed);
+
+    const p = this.car.mesh.position;
+    this.sun.target.position.copy(p);
+    this.sun.position.copy(p).add(SUN_OFFSET);
+
     this.debug.update(frameDt, {
       'Pas physiques/frame': this.loop.stepsLastFrame,
       'Corps physiques': this.physics.bodyCount,
-      'Vitesse (km/h)': (Math.hypot(v.x, v.y, v.z) * 3.6).toFixed(1),
+      'Vitesse (km/h)': (speed * 3.6).toFixed(1),
+      'Force moteur (N)': this.car.engineForce.toFixed(0),
+      'Braquage (°)': THREE.MathUtils.radToDeg(this.car.steer).toFixed(1),
+      'Roues au sol': this.car.wheelsInContact(),
+      'Manette': this.input.state.gamepad ? 'oui' : 'non',
       'Position (m)': `${p.x.toFixed(1)}, ${p.y.toFixed(2)}, ${p.z.toFixed(1)}`,
       'Appels de dessin': this.renderer.info.render.calls,
     });
